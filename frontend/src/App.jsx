@@ -612,9 +612,9 @@ function HomeCatIdea() {
 // its instructions); a plan stays until it is marked trained.
 function HomeCatTraining() {
   const [cards, setCards] = useState([]);
-  const [last,  setLast]  = useState(null); // plan just finished, for Undo
+  const [last,  setLast]  = useState(null); // { plan, slot } just finished, for Undo
   const [busy,  setBusy]  = useState(false);
-  const [err,   setErr]   = useState(false);
+  const [err,   setErr]   = useState(null);  // slot whose save failed
   const busyRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -627,17 +627,17 @@ function HomeCatTraining() {
     } catch { /* keep showing what we have */ }
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
-  useEffect(() => { if (!last) return; const t = setTimeout(() => setLast(null), 8000); return () => clearTimeout(t); }, [last]);
+  useEffect(() => { if (!last) return; const t = setTimeout(() => setLast(null), 15000); return () => clearTimeout(t); }, [last]);
 
-  const post = async (url, body, after) => {
+  const post = async (slot, url, body, after) => {
     if (busyRef.current) return;
-    busyRef.current = true; setBusy(true); setErr(false);
+    busyRef.current = true; setBusy(true); setErr(null);
     try {
       const r = await fetch(`${API}/cat-training/${url}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body||{}) });
       if (!r.ok) throw new Error();
       setCards((await r.json()).cards || []);
       if (after) after();
-    } catch { setErr(true); }
+    } catch { setErr(slot); }
     busyRef.current = false; setBusy(false);
   };
 
@@ -649,14 +649,8 @@ function HomeCatTraining() {
   );
   return (
     <div style={{display:"flex",flexDirection:"column",gap:16}}>
-      {(last || err) && (
-        <div style={{...CARD,display:"flex",alignItems:"center",gap:12,padding:"0 18px",minHeight:52,fontSize:14,color:"#334155"}}>
-          <span style={{flex:1,minWidth:0}}>{err ? "Couldn't save that. Try again." : `Trained: ${last.title}`}</span>
-          {last && !err && <button onClick={()=>post(`${last.id}/undo`, null, ()=>setLast(null))} style={{minHeight:44,padding:"0 12px",border:"none",background:"transparent",color:ACCENT3,fontWeight:700,fontSize:14,fontFamily:"inherit",cursor:"pointer"}}>Undo</button>}
-        </div>
-      )}
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))",gap:16}}>
-        {cards.map(c => {
+        {cards.map((c,slot) => {
           const now = c.steps.findIndex((_,i) => !c.checked.includes(i));
           return (
             <div key={c.id} style={{...CARD,overflow:"hidden",display:"flex",flexDirection:"column"}}>
@@ -669,7 +663,7 @@ function HomeCatTraining() {
                 {c.steps.map((s,i) => {
                   const on = c.checked.includes(i);
                   return (
-                    <button key={i} role="checkbox" aria-checked={on} disabled={busy} onClick={()=>post(`${c.id}/steps/${i}`, {checked:!on})}
+                    <button key={i} role="checkbox" aria-checked={on} disabled={busy} onClick={()=>post(slot, `${c.id}/steps/${i}`, {checked:!on})}
                       style={{display:"flex",alignItems:"flex-start",gap:14,width:"100%",minHeight:44,padding:"10px 18px",border:"none",background:i===now?`${ACCENT}1f`:"transparent",textAlign:"left",fontFamily:"inherit",cursor:"pointer"}}>
                       {tick(on)}
                       <span style={{flex:1,minWidth:0}}>
@@ -680,10 +674,16 @@ function HomeCatTraining() {
                   );
                 })}
               </div>
-              <button onClick={()=>post(`${c.id}/done`, null, ()=>setLast(c))} disabled={busy}
+              <button onClick={()=>post(slot, `${c.id}/done`, null, ()=>setLast({plan:c,slot}))} disabled={busy}
                 style={{margin:"4px 18px 18px",minHeight:48,borderRadius:14,border:`2px solid ${ACCENT3}`,background:now<0?ACCENT3:"transparent",color:now<0?"#fff":ACCENT3,fontSize:15,fontWeight:700,fontFamily:"inherit",cursor:"pointer"}}>
                 Trained, show the next one
               </button>
+              {(err===slot || last?.slot===slot) && (
+                <div style={{display:"flex",alignItems:"center",gap:12,padding:"0 18px 12px",minHeight:44,fontSize:14,color:"#334155"}}>
+                  <span style={{flex:1,minWidth:0}}>{err===slot ? "Couldn't save that. Try again." : `Trained: ${last.plan.title}`}</span>
+                  {last?.slot===slot && <button onClick={()=>post(slot, `${last.plan.id}/undo`, null, ()=>setLast(null))} style={{minHeight:44,padding:"0 12px",border:"none",background:"transparent",color:ACCENT3,fontWeight:700,fontSize:14,fontFamily:"inherit",cursor:"pointer"}}>Undo</button>}
+                </div>
+              )}
             </div>
           );
         })}
