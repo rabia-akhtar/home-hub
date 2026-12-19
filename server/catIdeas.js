@@ -27,7 +27,6 @@ const IDEAS = [
   { id:'cardboard-scratch', title:'Corrugated scratch pad',    need:'Cardboard, non-toxic glue',        how:'Cut equal strips, glue them side by side with the wavy edges facing up, and let it dry. Rub in some catnip.' },
   { id:'lick-mat',         title:'Frozen lick plate',          need:'Silicone mat, wet food',           how:'Spread wet food thinly into the grooves of a mat and freeze for 20 minutes. Slow, calming licking.' },
   { id:'scent-box',        title:'Outdoor scent box',          need:'Small box, a stick or dry leaves', how:'Bring in a clean stick or leaves from an untreated area for a supervised sniff. Skip anything from lilies or unknown plants.' },
-  { id:'clicker-target',   title:'Teach "touch"',              need:'A spoon, tiny treats',             how:'Hold out the spoon. When they sniff it, say "yes" and treat. After a few goes they will follow it anywhere.' },
   { id:'box-ball-pit',     title:'Cat ball pit',               need:'Low box, ping-pong balls',         how:'Fill a box a third full of ping-pong balls and bury a few treats or a toy at the bottom.' },
   { id:'cat-grass',        title:'Grow cat grass',             need:'Oat or wheat seeds, pot, soil',    how:'Scatter seeds on damp soil, cover lightly and keep by a window. It is ready to nibble in about 7–10 days.' },
   { id:'sock-ball',        title:'Crinkle sock ball',          need:'Baby sock, packing paper',         how:'Scrunch paper into the sock, knot the end tightly and trim the tail. Light enough to carry and throw.' },

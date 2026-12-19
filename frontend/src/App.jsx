@@ -607,6 +607,91 @@ function HomeCatIdea() {
   );
 }
 
+// ─── CLICKER TRAINING ────────────────────────────────────────────────────────
+// Two training plans at a time. Steps tick off as you go (the current one shows
+// its instructions); a plan stays until it is marked trained.
+function HomeCatTraining() {
+  const [cards, setCards] = useState([]);
+  const [last,  setLast]  = useState(null); // plan just finished, for Undo
+  const [busy,  setBusy]  = useState(false);
+  const [err,   setErr]   = useState(false);
+  const busyRef = useRef(false);
+
+  const load = useCallback(async () => {
+    if (busyRef.current) return;
+    try {
+      const r = await fetch(`${API}/cat-training`);
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!busyRef.current) setCards(d.cards || []);
+    } catch { /* keep showing what we have */ }
+  }, []);
+  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { if (!last) return; const t = setTimeout(() => setLast(null), 8000); return () => clearTimeout(t); }, [last]);
+
+  const post = async (url, body, after) => {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setErr(false);
+    try {
+      const r = await fetch(`${API}/cat-training/${url}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body||{}) });
+      if (!r.ok) throw new Error();
+      setCards((await r.json()).cards || []);
+      if (after) after();
+    } catch { setErr(true); }
+    busyRef.current = false; setBusy(false);
+  };
+
+  if (!cards.length) return null;
+  const tick = (on) => (
+    <span style={{width:24,height:24,borderRadius:"50%",border:`2px solid ${ACCENT3}`,background:on?ACCENT3:"transparent",flexShrink:0,boxSizing:"border-box",display:"flex",alignItems:"center",justifyContent:"center"}}>
+      {on && <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><polyline points="4 13 10 18 20 6" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+    </span>
+  );
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:16}}>
+      {(last || err) && (
+        <div style={{...CARD,display:"flex",alignItems:"center",gap:12,padding:"0 18px",minHeight:52,fontSize:14,color:"#334155"}}>
+          <span style={{flex:1,minWidth:0}}>{err ? "Couldn't save that. Try again." : `Trained: ${last.title}`}</span>
+          {last && !err && <button onClick={()=>post(`${last.id}/undo`, null, ()=>setLast(null))} style={{minHeight:44,padding:"0 12px",border:"none",background:"transparent",color:ACCENT3,fontWeight:700,fontSize:14,fontFamily:"inherit",cursor:"pointer"}}>Undo</button>}
+        </div>
+      )}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))",gap:16}}>
+        {cards.map(c => {
+          const now = c.steps.findIndex((_,i) => !c.checked.includes(i));
+          return (
+            <div key={c.id} style={{...CARD,overflow:"hidden",display:"flex",flexDirection:"column"}}>
+              <div style={{background:`${ACCENT3}14`,padding:"14px 18px"}}>
+                <div style={{fontSize:12,fontWeight:700,color:ACCENT3}}>Clicker training · {c.checked.length} of {c.steps.length} steps</div>
+                <div style={{fontSize:18,fontWeight:800,color:"#1e293b",marginTop:2}}>{c.title}</div>
+                <div style={{fontSize:13,color:"#475569",lineHeight:1.45,marginTop:4}}>{c.note}</div>
+              </div>
+              <div style={{flex:1,padding:"6px 0"}}>
+                {c.steps.map((s,i) => {
+                  const on = c.checked.includes(i);
+                  return (
+                    <button key={i} role="checkbox" aria-checked={on} disabled={busy} onClick={()=>post(`${c.id}/steps/${i}`, {checked:!on})}
+                      style={{display:"flex",alignItems:"flex-start",gap:14,width:"100%",minHeight:44,padding:"10px 18px",border:"none",background:i===now?`${ACCENT}1f`:"transparent",textAlign:"left",fontFamily:"inherit",cursor:"pointer"}}>
+                      {tick(on)}
+                      <span style={{flex:1,minWidth:0}}>
+                        <span style={{display:"block",fontSize:15,lineHeight:"24px",fontWeight:i===now?700:500,color:on?"#64748b":"#1e293b",textDecoration:on?"line-through":"none"}}>{i+1}. {s.t}</span>
+                        {i===now && <span style={{display:"block",fontSize:14,color:"#334155",lineHeight:1.5,marginTop:3}}>{s.how}</span>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button onClick={()=>post(`${c.id}/done`, null, ()=>setLast(c))} disabled={busy}
+                style={{margin:"4px 18px 18px",minHeight:48,borderRadius:14,border:`2px solid ${ACCENT3}`,background:now<0?ACCENT3:"transparent",color:now<0?"#fff":ACCENT3,fontSize:15,fontWeight:700,fontFamily:"inherit",cursor:"pointer"}}>
+                Trained, show the next one
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ─── HOME QUICK-ADD SHEET ────────────────────────────────────────────────────
 function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
   const groceriesProj = projs.find(p => p.name.toLowerCase() === "groceries");
@@ -968,6 +1053,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
         {hasFamilyContent && familyCol}
         {grocCard}
         <HomeCatIdea/>
+        <HomeCatTraining/>
       </div>
       {quickAddModal}
     </>
@@ -984,6 +1070,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
         {hasFamilyContent && familyCol}
         {grocCard}
         <HomeCatIdea/>
+        <HomeCatTraining/>
       </div>
       {quickAddModal}
     </>

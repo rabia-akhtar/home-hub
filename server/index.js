@@ -531,6 +531,18 @@ app.patch('/api/tasks/:id', async (req,res) => {
 
 app.get('/api/users', (req,res) => res.json(taskStore.users()));
 
+// Clicker training cards on the home page
+const catTraining = require('./catTraining');
+app.get('/api/cat-training', (req,res) => res.json(catTraining.current()));
+app.post('/api/cat-training/:id/steps/:n', (req,res) => {
+  try { res.json(catTraining.setStep(req.params.id, Number(req.params.n), !!req.body.checked)); }
+  catch(e) { res.status(500).json({error:e.message}); }
+});
+app.post('/api/cat-training/:id/:action(done|undo)', (req,res) => {
+  try { res.json(req.params.action === 'done' ? catTraining.complete(req.params.id) : catTraining.undo(req.params.id)); }
+  catch(e) { res.status(500).json({error:e.message}); }
+});
+
 // Cat enrichment idea card on the home page
 const catIdeas = require('./catIdeas');
 app.get('/api/cat-ideas', (req,res) => res.json(catIdeas.current()));
