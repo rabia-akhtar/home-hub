@@ -544,11 +544,13 @@ function HomePing() {
 // ─── HOME TAB ─────────────────────────────────────────────────────────────────
 // ─── CAT ENRICHMENT IDEA ─────────────────────────────────────────────────────
 // One DIY idea at a time, shared by every device. Checking it off brings the next.
+const ON_KIOSK = window.location.hostname === "localhost";
 function HomeCatIdea() {
   const [data, setData] = useState(null);
   const [last, setLast] = useState(null); // idea just checked off, for Undo
   const [busy, setBusy] = useState(false);
   const [err,  setErr]  = useState(false);
+  const [noPhoto, setNoPhoto] = useState(null); // idea whose photo failed to load
   const busyRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -588,6 +590,10 @@ function HomeCatIdea() {
           <div style={{fontSize:12,color:"#64748b",marginTop:2}}>{tried} of {total} ideas tried</div>
         </div>
       </div>
+      {idea.photo && noPhoto!==idea.id && (
+        <img key={idea.id} src={`${API}/cat-photos/${idea.id}.jpg`} alt={`How ${idea.title} looks`} onError={()=>setNoPhoto(idea.id)}
+          style={{display:"block",width:"100%",aspectRatio:"2 / 1",objectFit:"cover",objectPosition:"50% 70%"}}/>
+      )}
       <button onClick={()=>act(idea,"done")} disabled={busy} aria-label={`Mark done: ${idea.title}`}
         style={{display:"flex",alignItems:"flex-start",gap:14,width:"100%",padding:"16px 18px",border:"none",background:"transparent",textAlign:"left",fontFamily:"inherit",cursor:"pointer",opacity:busy?0.5:1}}>
         <span style={{width:24,height:24,borderRadius:"50%",border:`2px solid ${ACCENT2}`,flexShrink:0,boxSizing:"border-box"}}/>
@@ -597,6 +603,13 @@ function HomeCatIdea() {
           <span style={{display:"block",fontSize:13,color:"#64748b",lineHeight:1.5,marginTop:8}}><b>You need:</b> {idea.need}</span>
         </span>
       </button>
+      {idea.by && (
+        <div style={{padding:"0 18px 14px 56px",fontSize:13,color:"#64748b"}}>
+          {/* The wall screen has no way back from another site, so only phones get a link */}
+          Idea from {ON_KIOSK ? <b>@{idea.by}</b>
+            : <a href={`https://www.tiktok.com/@${idea.by}/video/${idea.video}`} target="_blank" rel="noopener noreferrer" style={{color:ACCENT2,fontWeight:700}}>@{idea.by}</a>} on TikTok
+        </div>
+      )}
       {(last || err) && (
         <div style={{display:"flex",alignItems:"center",gap:12,padding:"0 18px",minHeight:48,borderTop:"1px solid #0000000d",fontSize:13,color:"#64748b"}}>
           <span style={{flex:1,minWidth:0}}>{err ? "Couldn't save that. Try again." : `Done: ${last.title}`}</span>

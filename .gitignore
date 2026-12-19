@@ -6,4 +6,5 @@ server/.env
 *.log
 server/tree_schedule.json
 server/cat_ideas_state.json*
+server/cat_photos/
 server/cat_training_state.json*
