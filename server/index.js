@@ -531,6 +531,14 @@ app.patch('/api/tasks/:id', async (req,res) => {
 
 app.get('/api/users', (req,res) => res.json(taskStore.users()));
 
+// Cat enrichment idea card on the home page
+const catIdeas = require('./catIdeas');
+app.get('/api/cat-ideas', (req,res) => res.json(catIdeas.current()));
+app.post('/api/cat-ideas/:id/:action(done|undo)', (req,res) => {
+  try { res.json(req.params.action === 'done' ? catIdeas.complete(req.params.id) : catIdeas.undo(req.params.id)); }
+  catch(e) { res.status(500).json({error:e.message}); }
+});
+
 // ─── Rewards — list from Google Sheets "Rewards" tab ─────────────────────────
 let rewardsSheetCache = { data: null, ts: 0 };
 

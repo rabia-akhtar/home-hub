@@ -5,3 +5,4 @@ server/.env
 .DS_Store
 *.log
 server/tree_schedule.json
+server/cat_ideas_state.json*

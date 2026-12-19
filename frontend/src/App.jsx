@@ -542,6 +542,71 @@ function HomePing() {
 }
 
 // ─── HOME TAB ─────────────────────────────────────────────────────────────────
+// ─── CAT ENRICHMENT IDEA ─────────────────────────────────────────────────────
+// One DIY idea at a time, shared by every device. Checking it off brings the next.
+function HomeCatIdea() {
+  const [data, setData] = useState(null);
+  const [last, setLast] = useState(null); // idea just checked off, for Undo
+  const [busy, setBusy] = useState(false);
+  const [err,  setErr]  = useState(false);
+  const busyRef = useRef(false);
+
+  const load = useCallback(async () => {
+    if (busyRef.current) return;
+    try {
+      const r = await fetch(`${API}/cat-ideas`);
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!busyRef.current) setData(d);
+    } catch { /* keep showing the last idea */ }
+  }, []);
+  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { if (!last) return; const t = setTimeout(() => setLast(null), 8000); return () => clearTimeout(t); }, [last]);
+
+  const act = async (idea, action) => {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setErr(false);
+    try {
+      const r = await fetch(`${API}/cat-ideas/${idea.id}/${action}`, { method:'POST' });
+      if (!r.ok) throw new Error();
+      setData(await r.json());
+      setLast(action === 'done' ? idea : null);
+    } catch { setErr(true); }
+    busyRef.current = false; setBusy(false);
+  };
+
+  if (!data?.idea) return null;
+  const { idea, tried, total } = data;
+  return (
+    <div style={{...CARD,overflow:"hidden"}}>
+      <div style={{background:`${ACCENT2}12`,padding:"14px 16px",display:"flex",alignItems:"center",gap:12}}>
+        <div style={{width:48,height:48,borderRadius:"50%",background:ACCENT2,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><ellipse cx="5.5" cy="11" rx="2" ry="2.6"/><ellipse cx="9.5" cy="6.5" rx="2" ry="2.8"/><ellipse cx="14.5" cy="6.5" rx="2" ry="2.8"/><ellipse cx="18.5" cy="11" rx="2" ry="2.6"/><path d="M12 11.5c-3 0-5.5 3-5.5 5.5 0 1.8 1.3 2.8 2.8 2.8 1 0 1.7-.5 2.7-.5s1.7.5 2.7.5c1.5 0 2.8-1 2.8-2.8 0-2.5-2.5-5.5-5.5-5.5z"/></svg>
+        </div>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:17,fontWeight:800,color:"#1e293b"}}>For the cats</div>
+          <div style={{fontSize:12,color:"#64748b",marginTop:2}}>{tried} of {total} ideas tried</div>
+        </div>
+      </div>
+      <button onClick={()=>act(idea,"done")} disabled={busy} aria-label={`Mark done: ${idea.title}`}
+        style={{display:"flex",alignItems:"flex-start",gap:14,width:"100%",padding:"16px 18px",border:"none",background:"transparent",textAlign:"left",fontFamily:"inherit",cursor:"pointer",opacity:busy?0.5:1}}>
+        <span style={{width:24,height:24,borderRadius:"50%",border:`2px solid ${ACCENT2}`,flexShrink:0,boxSizing:"border-box"}}/>
+        <span style={{flex:1,minWidth:0}}>
+          <span style={{display:"block",fontSize:16,fontWeight:700,color:"#1e293b",lineHeight:"24px"}}>{idea.title}</span>
+          <span style={{display:"block",fontSize:14,color:"#334155",lineHeight:1.5,marginTop:4}}>{idea.how}</span>
+          <span style={{display:"block",fontSize:13,color:"#64748b",lineHeight:1.5,marginTop:8}}><b>You need:</b> {idea.need}</span>
+        </span>
+      </button>
+      {(last || err) && (
+        <div style={{display:"flex",alignItems:"center",gap:12,padding:"0 18px",minHeight:48,borderTop:"1px solid #0000000d",fontSize:13,color:"#64748b"}}>
+          <span style={{flex:1,minWidth:0}}>{err ? "Couldn't save that. Try again." : `Done: ${last.title}`}</span>
+          {last && !err && <button onClick={()=>act(last,"undo")} style={{minHeight:44,padding:"0 12px",border:"none",background:"transparent",color:ACCENT2,fontWeight:700,fontSize:14,fontFamily:"inherit",cursor:"pointer"}}>Undo</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── HOME QUICK-ADD SHEET ────────────────────────────────────────────────────
 function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
   const groceriesProj = projs.find(p => p.name.toLowerCase() === "groceries");
@@ -902,6 +967,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
         {makeCol(CLARE, clareEvts, clareTasks, [], false, overdueClare)}
         {hasFamilyContent && familyCol}
         {grocCard}
+        <HomeCatIdea/>
       </div>
       {quickAddModal}
     </>
@@ -917,6 +983,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
         {makeCol(CLARE, clareEvts, clareTasks, [], false, overdueClare)}
         {hasFamilyContent && familyCol}
         {grocCard}
+        <HomeCatIdea/>
       </div>
       {quickAddModal}
     </>
