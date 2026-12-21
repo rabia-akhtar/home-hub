@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo, Component } from "react";
+import { createPortal } from "react-dom";
 
 const API = "/api";
 
@@ -776,10 +777,11 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
     </button>
   );
 
-  return (
+  // Portal to <body> so the sheet sits above the bottom tab bar; it scrolls when taller than the screen (phones).
+  return createPortal(
     <div style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,0.45)",display:"flex",alignItems:"flex-end",justifyContent:"center"}}
          onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{width:"100%",maxWidth:760,background:sheetBg,borderRadius:"24px 24px 0 0",padding:"22px 24px 32px",boxShadow:"0 -8px 40px rgba(0,0,0,0.18)",display:"flex",flexDirection:"column",gap:16}}>
+      <div style={{width:"100%",maxWidth:760,maxHeight:"calc(100dvh - 24px)",overflowY:"auto",overscrollBehavior:"contain",WebkitOverflowScrolling:"touch",touchAction:"pan-y",background:sheetBg,borderRadius:"24px 24px 0 0",padding:"22px 24px calc(env(safe-area-inset-bottom, 0px) + 32px)",boxShadow:"0 -8px 40px rgba(0,0,0,0.18)",display:"flex",flexDirection:"column",gap:16}}>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
           <div style={{fontSize:20,fontWeight:800,color:textCol}}>Add</div>
           <div style={{display:"flex",gap:4,padding:4,borderRadius:14,border:`1.5px solid ${lineCol}`}}>
@@ -872,7 +874,7 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
         </div>
       </div>
     </div>
-  );
+  , document.body);
 }
 
 function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask, onSetTab, wide, uidMap, onAddTask }) {
