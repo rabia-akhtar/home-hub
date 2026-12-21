@@ -306,7 +306,7 @@ const SkyLayer = memo(function SkyLayer({ kind, night }) {
 });
 
 // ─── HEADER ───────────────────────────────────────────────────────────────────
-function Header({ wx, sun, onStartScreensaver }) {
+function Header({ wx, sun, onStartScreensaver, guest }) {
   const [now, setNow] = useState(new Date());
   useEffect(()=>{ const t=setInterval(()=>setNow(new Date()),1000); return()=>clearInterval(t); },[]);
   const exitKiosk = () => fetch(`${API}/kiosk/exit`,{method:'POST'}).catch(()=>{});
@@ -358,13 +358,13 @@ function Header({ wx, sun, onStartScreensaver }) {
       <div style={{ position:"relative" }}>
       {/* Top row: clock + date | buttons */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:12, marginBottom: mobile ? 8 : 14 }}>
-        <div style={{ minWidth:0, display: mobile ? "flex" : "block", alignItems:"baseline", gap:10 }}>
+        <div style={{ minWidth:0, display: mobile && !guest ? "flex" : "block", alignItems:"baseline", gap:10 }}>
           {!mobile && <div style={{ fontSize:11, fontWeight:800, color:HDR_MUTED, letterSpacing:3, textTransform:"uppercase" }}>Clarabiner</div>}
-          {!mobile && <div style={{ fontSize: 56, fontWeight:700, color:HDR_TEXT, lineHeight:1, letterSpacing: mobile ? -1 : -2, marginTop: mobile ? 0 : 6, whiteSpace:"nowrap", fontVariantNumeric:"tabular-nums" }}>{fmtTime(now)}</div>}
+          {(!mobile || guest) && <div style={{ fontSize: mobile ? 44 : 56, fontWeight:700, color:HDR_TEXT, lineHeight:1, letterSpacing: mobile ? -1 : -2, marginTop: mobile ? 0 : 6, whiteSpace:"nowrap", fontVariantNumeric:"tabular-nums" }}>{fmtTime(now)}</div>}
           <div style={{ fontSize: 20, fontWeight: mobile ? 700 : 600, color:HDR_TEXT, opacity: mobile ? 1 : 0.85, marginTop: mobile ? 0 : 6, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{fmtDate(now)}</div>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
-          {!mobile && onStartScreensaver && (
+          {!mobile && !guest && onStartScreensaver && (
             <button onClick={onStartScreensaver} title="Screensaver"
               style={{width:40,height:40,borderRadius:12,border:`1px solid ${HDR_BORDER}40`,background:"rgba(255,255,255,0.08)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
@@ -374,7 +374,7 @@ function Header({ wx, sun, onStartScreensaver }) {
               </svg>
             </button>
           )}
-          {!mobile && (
+          {!mobile && !guest && (
             <button onClick={exitKiosk} title="Exit kiosk"
               style={{width:40,height:40,borderRadius:12,border:`1px solid ${HDR_BORDER}40`,background:"rgba(255,255,255,0.08)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" stroke={HDR_TEXT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><polyline points="16 17 21 12 16 7" stroke={HDR_TEXT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="21" y1="12" x2="9" y2="12" stroke={HDR_TEXT} strokeWidth="2" strokeLinecap="round"/></svg>
@@ -502,7 +502,7 @@ function HomeDailyTaskRow({ task, onComplete, onDelete, uidMap }) {
 
   return (
     <SwipeRow onSwipeRight={complete} onSwipeLeft={onDelete && (()=>onDelete(task))}>
-    <div style={{display:"flex",alignItems:"center",padding:"0 20px",minHeight:60,borderBottom:"1px solid #f8fafc",gap:14,opacity:done?0.35:1,transition:"opacity 0.3s"}}>
+    <div style={{display:"flex",alignItems:"center",padding:"10px 20px",minHeight:60,borderBottom:"1px solid #f8fafc",gap:14,opacity:done?0.35:1,transition:"opacity 0.3s"}}>
       <button onClick={complete}
         style={{width:24,height:24,borderRadius:"50%",border:`2px solid ${GROCERY}`,background:"transparent",cursor:"pointer",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}>
         {done && <div style={{width:9,height:9,borderRadius:"50%",background:GROCERY}}/>}
@@ -1321,12 +1321,12 @@ function TaskRow({ task, projColor, onComplete, onDelete, uidMap }) {
 
   return (
     <SwipeRow onSwipeRight={complete} onSwipeLeft={()=>onDelete(task)}>
-    <div style={{display:"flex",alignItems:"center",padding:"0 20px",minHeight:60,borderBottom:"1px solid #f8fafc",gap:14,opacity:done?0.35:1,transition:"opacity 0.3s"}}>
+    <div style={{display:"flex",alignItems:"center",padding:"10px 20px",minHeight:60,borderBottom:"1px solid #f8fafc",gap:14,opacity:done?0.35:1,transition:"opacity 0.3s"}}>
       <button onClick={complete} style={{width:26,height:26,borderRadius:"50%",border:`2.5px solid ${projColor}`,background:"transparent",cursor:"pointer",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.15s"}}>
         {done && <div style={{width:10,height:10,borderRadius:"50%",background:projColor}}/>}
       </button>
       <div style={{flex:1,minWidth:0}}>
-        <div style={{fontSize:15,color:"#1e293b",fontWeight:500,textDecoration:done?"line-through":"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{task.content}</div>
+        <div style={{fontSize:15,color:"#1e293b",fontWeight:500,lineHeight:1.35,textDecoration:done?"line-through":"none",overflowWrap:"anywhere"}}>{task.content}</div>
         {due && <span style={{fontSize:11,fontWeight:700,color:due.color}}>{due.label}</span>}
       </div>
       <div style={{display:"flex",gap:5,flexShrink:0,alignItems:"center"}}>
@@ -2739,7 +2739,9 @@ function BudgetTab() {
 }
 
 // ─── SETTINGS TAB ────────────────────────────────────────────────────────────
-function SettingsTab({ zoom, zoomIn, zoomOut, resetZoom, wide, navVisible, setNavVisible }) {
+function SettingsTab({ zoom, zoomIn, zoomOut, resetZoom, wide, navVisible, setNavVisible, onGuestMode }) {
+  const [lan, setLan] = useState(null);
+  useEffect(() => { fetch(`${API}/lan-address`).then(r=>r.json()).then(d=>setLan(d.url||null)).catch(()=>{}); }, []);
   const label = { fontSize:15, fontWeight:700, color:"#1e293b" };
   const hint  = { fontSize:12, color:"#94a3b8", marginTop:2 };
   const round = { width:52, height:52, borderRadius:"50%", border:`2px solid ${ACCENT_D}22`, background:"transparent",
@@ -2771,6 +2773,26 @@ function SettingsTab({ zoom, zoomIn, zoomOut, resetZoom, wide, navVisible, setNa
               style={{width:60,height:34,borderRadius:99,border:"none",cursor:"pointer",position:"relative",background:navVisible?ACCENT3:"#cbd5e1",transition:"background 0.2s"}}>
               <span style={{position:"absolute",top:4,left:navVisible?30:4,width:26,height:26,borderRadius:"50%",background:"#fff",transition:"left 0.2s",boxShadow:"0 1px 4px rgba(0,0,0,0.2)"}}/>
             </button>
+          </div>
+        )}
+      </div>
+      <div style={{...CARD, overflow:"hidden"}}>
+        <div style={{padding:"16px 20px 0",fontSize:12,fontWeight:800,letterSpacing:1.5,textTransform:"uppercase",color:"#94a3b8"}}>Guests</div>
+        <div style={row}>
+          <div>
+            <div style={label}>Guest mode</div>
+            <div style={hint}>Shows only lights, time and weather. Hold the button at the bottom for 3 seconds to leave.</div>
+          </div>
+          <button onClick={onGuestMode}
+            style={{flexShrink:0,padding:"12px 18px",minHeight:48,borderRadius:12,border:"none",background:ACCENT3,color:"#fff",fontWeight:800,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>
+            Turn on
+          </button>
+        </div>
+        {lan && (
+          <div style={{...row, borderTop:"1px solid #00000010", display:"block"}}>
+            <div style={label}>Guest link for phones</div>
+            <div style={hint}>Guests on the home Wi-Fi can open this to get the same lights, time and weather view.</div>
+            <div style={{marginTop:10,padding:"12px 14px",borderRadius:12,background:"#00000008",fontSize:16,fontWeight:700,color:"#1e293b",userSelect:"text",WebkitUserSelect:"text",overflowWrap:"anywhere"}}>{lan}/?guest</div>
           </div>
         )}
       </div>
@@ -3094,6 +3116,44 @@ function FindMyTab() {
 
 
 // ─── NAV ─────────────────────────────────────────────────────────────────────
+// ─── GUEST MODE ──────────────────────────────────────────────────────────────
+// Lights, time and weather only. On the wall screen it is switched on in Settings and left
+// by holding a button; a phone opened with ?guest in the link always shows it.
+// It hides the rest of the app — it is not a lock: the API is still open on the home network.
+const GUEST_LINK = new URLSearchParams(window.location.search).has("guest");
+const GUEST_HOLD_MS = 3000;
+
+function HoldToExit({ onExit }) {
+  const [holding, setHolding] = useState(false);
+  const timer = useRef(null);
+  const start = e => { e.preventDefault(); setHolding(true); timer.current = setTimeout(onExit, GUEST_HOLD_MS); };
+  const stop  = () => { clearTimeout(timer.current); setHolding(false); };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <button onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={e=>e.preventDefault()}
+      style={{position:"relative",overflow:"hidden",alignSelf:"center",marginTop:8,padding:"14px 22px",minHeight:48,borderRadius:99,
+        border:"1.5px solid #00000018",background:"transparent",color:"#64748b",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit",touchAction:"none"}}>
+      <span style={{position:"absolute",inset:0,background:"#00000012",transformOrigin:"left",transform:`scaleX(${holding?1:0})`,
+        transition: holding ? `transform ${GUEST_HOLD_MS}ms linear` : "transform 0.2s"}}/>
+      <span style={{position:"relative"}}>{holding ? "Keep holding…" : "Hold to exit guest mode"}</span>
+    </button>
+  );
+}
+
+function GuestView({ wx, sun, onExit }) {
+  const section = {fontSize:12,fontWeight:800,letterSpacing:1.5,textTransform:"uppercase",color:"#94a3b8",padding:"0 4px"};
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:16}}>
+      <div style={{fontSize:22,fontWeight:800,color:XMAS?HOLLY.ink:"#1e293b",padding:"0 4px"}}>Welcome! 👋</div>
+      <div style={section}>Lights</div>
+      <LightsTab/>
+      <div style={{...section,paddingTop:8}}>Weather</div>
+      <WeatherTab wx={wx} sun={sun}/>
+      {onExit && <HoldToExit onExit={onExit}/>}
+    </div>
+  );
+}
+
 const NAV = [
   { id:"home",      label:"Home",      color:XMAS?ACCENT2:"#f472b6", icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><polyline points="9 22 9 12 15 12 15 22" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg> },
   { id:"tasks",     label:"Tasks",     color:"#10b981", icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" strokeWidth="1.8"/><line x1="8" y1="9" x2="16" y2="9" stroke="currentColor" strokeWidth="1.5"/><line x1="8" y1="13" x2="13" y2="13" stroke="currentColor" strokeWidth="1.5"/><circle cx="6" cy="9" r="1.2" fill="currentColor"/><circle cx="6" cy="13" r="1.2" fill="currentColor"/></svg> },
@@ -3151,6 +3211,9 @@ function AppInner() {
   const [tab,        setTab]        = useState("home");
   const [screensaver,setScreensaver]= useState(false);
   const [navVisible, setNavVisible] = useState(() => localStorage.getItem('navVisible') === 'true');
+  const [guestMode, setGuestMode] = useState(() => localStorage.getItem('guestMode') === 'true');
+  const guest = GUEST_LINK || guestMode;
+  useEffect(() => { localStorage.setItem('guestMode', String(guestMode)); }, [guestMode]);
   const hub  = useHub();
   const wide = useWide();
   const lastTouch = useRef(Date.now());
@@ -3356,12 +3419,12 @@ function AppInner() {
       `}</style>
 
       {/* Header — always visible */}
-      <Header wx={hub.wx} sun={hub.sun} onStartScreensaver={startScreensaver}/>
+      <Header wx={hub.wx} sun={hub.sun} onStartScreensaver={startScreensaver} guest={guest}/>
 
       <div style={{ flex:1, minHeight:0, display:"flex", overflow:"hidden" }}>
 
         {/* Sidebar nav — wide screens (Pi / desktop) */}
-        {wide && navVisible && (
+        {wide && navVisible && !guest && (
           <div style={{ width:72, background:"rgba(255,255,255,0.97)", borderRight:"1px solid rgba(0,0,0,0.07)", display:"flex", flexDirection:"column", flexShrink:0, overflowY:"auto", paddingTop:4 }}>
             {/* Collapse button */}
             <button onClick={()=>setNavVisible(false)} title="Hide nav" style={{display:"flex",alignItems:"center",justifyContent:"center",background:"transparent",border:"none",cursor:"pointer",padding:"8px 0",color:"#cbd5e1",width:"100%"}}>
@@ -3379,7 +3442,7 @@ function AppInner() {
           </div>
         )}
         {/* Expand button when sidebar hidden */}
-        {wide && !navVisible && (
+        {wide && !navVisible && !guest && (
           <button onClick={()=>setNavVisible(true)} title="Show nav" style={{position:"absolute",left:0,top:"50%",transform:"translateY(-50%)",zIndex:50,background:"rgba(255,255,255,0.95)",border:"1px solid rgba(0,0,0,0.08)",borderLeft:"none",borderRadius:"0 8px 8px 0",padding:"10px 4px",cursor:"pointer",color:"#94a3b8",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"2px 0 8px rgba(0,0,0,0.06)"}}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 18l6-6-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
           </button>
@@ -3396,6 +3459,8 @@ function AppInner() {
               {refreshing ? "Refreshing…" : pull >= 70 ? "↻ Release to refresh" : "↓ Pull to refresh"}
             </div>
           )}
+          {guest && <GuestView wx={hub.wx} sun={hub.sun} onExit={GUEST_LINK ? null : ()=>{ setGuestMode(false); setTab("home"); }}/>}
+          {!guest && <>
           {tab==="home"      && <HomeTab evts={hub.evts} tasks={visibleTasks} projs={hub.projs} wx={hub.wx} authOk={hub.authOk} onCompleteTask={handleCompleteTask} onDeleteTask={handleDeleteTask} onSetTab={setTab} wide={wide} uidMap={uidMap} onAddTask={handleAddTask}/>}
           {undoToast && (
             <div key={undoToast.id} style={{ position:"fixed", left:"50%", bottom:24, transform:"translateX(-50%)", zIndex:900,
@@ -3416,12 +3481,14 @@ function AppInner() {
           {tab==="lights"    && <LightsTab/>}
           {tab==="budget"    && <BudgetTab/>}
           {tab==="findmy"    && <FindMyTab/>}
-          {tab==="settings"  && <SettingsTab zoom={zoom} zoomIn={zoomIn} zoomOut={zoomOut} resetZoom={resetZoom} wide={wide} navVisible={navVisible} setNavVisible={setNavVisible}/>}
+          {tab==="settings"  && <SettingsTab zoom={zoom} zoomIn={zoomIn} zoomOut={zoomOut} resetZoom={resetZoom} wide={wide} navVisible={navVisible} setNavVisible={setNavVisible}
+                                    onGuestMode={()=>{ setGuestMode(true); setTab("home"); }}/>}
+          </>}
         </div>
       </div>
 
       {/* Bottom nav — narrow screens (mobile) */}
-      {!wide && (
+      {!wide && !guest && (
       <div style={{ position:"fixed", bottom:0, left:0, right:0, background:"rgba(255,255,255,0.97)", backdropFilter:"blur(20px)", borderTop:"1px solid rgba(0,0,0,0.07)", display:"flex", padding:"8px 2px calc(env(safe-area-inset-bottom, 0px) + 8px)", zIndex:200 }}>
         {NAV.map(n=>{
           const active=tab===n.id;
@@ -3437,7 +3504,7 @@ function AppInner() {
       )}
 
       {/* Virtual keyboard for the kiosk only — phones have their own */}
-      {!isMobile && <VirtualKeyboard />}
+      {!isMobile && !guest && <VirtualKeyboard />}
 
     </div>
   );

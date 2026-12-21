@@ -554,6 +554,13 @@ app.post('/api/cat-training/:id/:action(done|undo)', (req,res) => {
   catch(e) { res.status(500).json({error:e.message}); }
 });
 
+// Home-network address of the hub, for the guest link in Settings (skips Tailscale's 100.x range).
+app.get('/api/lan-address', (req,res) => {
+  const ip = Object.values(os.networkInterfaces()).flat()
+    .find(n => n && n.family === 'IPv4' && !n.internal && !n.address.startsWith('100.'))?.address;
+  res.json({ url: ip ? `http://${ip}:${PORT}` : null });
+});
+
 // Cat enrichment idea card on the home page
 const catIdeas = require('./catIdeas');
 app.use('/api/cat-photos', express.static(path.join(__dirname, 'cat_photos'), { maxAge:'7d' }), (req,res) => res.sendStatus(404));
