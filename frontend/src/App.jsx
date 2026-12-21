@@ -836,9 +836,9 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
     groceriesProj && { id:"grocery", label:"Grocery", color:GROCERY },
   ].filter(Boolean);
 
-  const [mode,   setMode]   = useState("draw");
+  const [mode,   setMode]   = useState("type");
   const [text,   setText]   = useState("");
-  const [dest,   setDest]   = useState("task");
+  const [dest,   setDest]   = useState("rabia");
   const [when,   setWhen]   = useState(() => isoDay(1)); // YYYY-MM-DD
   const [status, setStatus] = useState("idle"); // idle|reading|error
   const [saving, setSaving] = useState(false);
@@ -900,8 +900,8 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
           <div style={{fontSize:20,fontWeight:800,color:textCol}}>Add</div>
           <div style={{display:"flex",gap:4,padding:4,borderRadius:14,border:`1.5px solid ${lineCol}`}}>
-            {tabBtn("draw", "✏️ Write")}
             {tabBtn("type", "⌨ Type")}
+            {tabBtn("draw", "✏️ Write")}
           </div>
         </div>
 
@@ -1258,7 +1258,7 @@ function TasksTab({ tasks, projs, onComplete, onDelete, onAdd, reload, uidMap })
                 <div style={{fontSize:13,fontWeight:800,color:projColor}}>{proj.name}</div>
                 <span style={{fontSize:12,color:"#94a3b8",fontWeight:600}}>{pt.length} tasks</span>
               </div>
-              <button onClick={()=>{ setAdding(adding===proj.id?null:proj.id); setAssignee(proj.id==="rabia_personal"?"rabia":""); }} style={{width:36,height:36,borderRadius:"50%",border:"none",background:projColor,color:"#fff",fontSize:20,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1,fontFamily:"inherit"}}>+</button>
+              <button onClick={()=>{ setAdding(adding===proj.id?null:proj.id); setAssignee(proj.id==="groceries"?"":"rabia"); }} style={{width:36,height:36,borderRadius:"50%",border:"none",background:projColor,color:"#fff",fontSize:20,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1,fontFamily:"inherit"}}>+</button>
             </div>
 
             {/* Add row */}
