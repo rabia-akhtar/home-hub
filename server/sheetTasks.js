@@ -107,7 +107,7 @@ function createTaskStore({ sheetsClient, getSpreadsheetId, onComplete }) {
     return {
       id: t.id, content: t.content,
       project_id: proj.id, project_name: proj.name,
-      responsible_uid: PEOPLE.includes(t.who) ? t.who : null,
+      responsible_uid: proj.id === 'rabia_personal' ? 'rabia' : PEOPLE.includes(t.who) ? t.who : null,
       labels: t.who === 'family' ? ['family'] : [],
       due: t.due ? { date: t.due, is_recurring: false } : null,
       checked: false,
@@ -132,13 +132,17 @@ function createTaskStore({ sheetsClient, getSpreadsheetId, onComplete }) {
       return serial(async () => {
         await ensureSheet();
         const proj = projectById(body.project_id) || projectByName(body.project_name) || PROJECTS[0];
-        const who = PEOPLE.includes(String(body.assignee_id || body.responsible_uid || '').toLowerCase())
+        let who = PEOPLE.includes(String(body.assignee_id || body.responsible_uid || '').toLowerCase())
           ? String(body.assignee_id || body.responsible_uid).toLowerCase() : '';
+        if (proj.id === 'rabia_personal') who = 'rabia';
+        // New tasks are due tomorrow unless a date was picked; groceries have no due date.
+        let due = body.due_date || parseDue(body.due_string);
+        if (!due && !body.due_date && !body.due_string && proj.id !== 'groceries') due = parseDue('tomorrow');
         const task = {
           id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
           content: String(body.content || '').trim(),
           list: proj.name, who,
-          due: body.due_date || parseDue(body.due_string),
+          due,
           status: 'open', created: new Date().toISOString(), completed: '',
         };
         if (!task.content) throw new Error('Task text is required');

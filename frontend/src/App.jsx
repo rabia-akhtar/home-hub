@@ -718,6 +718,7 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
   const [mode,   setMode]   = useState("draw");
   const [text,   setText]   = useState("");
   const [dest,   setDest]   = useState("task");
+  const [when,   setWhen]   = useState("tomorrow");
   const [status, setStatus] = useState("idle"); // idle|reading|error
   const [saving, setSaving] = useState(false);
   const reqId = useRef(0);
@@ -746,7 +747,7 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
     const body = { content };
     if (dest === "grocery") body.project_id = groceriesProj.id;
     else {
-      body.due_string = "today";
+      body.due_string = when;
       if (dest === "rabia" || dest === "clare") body.assignee_id = dest;
     }
     setSaving(true);
@@ -827,6 +828,26 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
             })}
           </div>
         </div>
+
+        {dest !== "grocery" && (
+          <div>
+            <div style={{fontSize:12,fontWeight:800,letterSpacing:1.5,textTransform:"uppercase",color:mutedCol,marginBottom:8}}>Due</div>
+            <div style={{display:"flex",gap:10}}>
+              {[["today","Today"],["tomorrow","Tomorrow"]].map(([id,label]) => {
+                const on = when === id;
+                return (
+                  <button key={id} onClick={() => setWhen(id)}
+                    style={{flex:1,minHeight:52,borderRadius:16,fontFamily:"inherit",fontSize:16,fontWeight:800,cursor:"pointer",
+                      border:`2px solid ${textCol}`, background: on ? textCol : "transparent", color: on ? sheetBg : textCol}}>
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div style={{fontSize:13,color:mutedCol,marginTop:-6}}>Separate with commas to add several at once.</div>
 
         <div style={{display:"flex",gap:12}}>
           <button onClick={onClose}
@@ -1095,7 +1116,7 @@ function TasksTab({ tasks, projs, onComplete, onDelete, onAdd, reload, uidMap })
   const [adding, setAdding]   = useState(null); // project_id being added to
   const [newContent, setNewContent] = useState("");
   const [newDue,     setNewDue]     = useState("");
-  const [assignee,   setAssignee]   = useState("rabia");
+  const [assignee,   setAssignee]   = useState("");
   const [hwPanel,    setHwPanel]    = useState(false);
 
   const grouped = {};
@@ -1106,6 +1127,7 @@ function TasksTab({ tasks, projs, onComplete, onDelete, onAdd, reload, uidMap })
     if(!newContent.trim()) return;
     const body = { content:newContent, project_id:projectId };
     if(newDue) body.due_string=newDue;
+    if(assignee) body.assignee_id=assignee;
     await onAdd(body);
     setNewContent(""); setNewDue(""); setAdding(null);
   };
@@ -1122,7 +1144,7 @@ function TasksTab({ tasks, projs, onComplete, onDelete, onAdd, reload, uidMap })
                 <div style={{fontSize:13,fontWeight:800,color:projColor}}>{proj.name}</div>
                 <span style={{fontSize:12,color:"#94a3b8",fontWeight:600}}>{pt.length} tasks</span>
               </div>
-              <button onClick={()=>setAdding(adding===proj.id?null:proj.id)} style={{width:36,height:36,borderRadius:"50%",border:"none",background:projColor,color:"#fff",fontSize:20,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1,fontFamily:"inherit"}}>+</button>
+              <button onClick={()=>{ setAdding(adding===proj.id?null:proj.id); setAssignee(proj.id==="rabia_personal"?"rabia":""); }} style={{width:36,height:36,borderRadius:"50%",border:"none",background:projColor,color:"#fff",fontSize:20,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1,fontFamily:"inherit"}}>+</button>
             </div>
 
             {/* Add row */}
@@ -1130,16 +1152,16 @@ function TasksTab({ tasks, projs, onComplete, onDelete, onAdd, reload, uidMap })
               <div style={{padding:"12px 20px",background:"#f8fafc",borderBottom:"1px solid #f1f5f9",display:"flex",flexDirection:"column",gap:10}}>
                 <div style={{display:"flex",gap:8}}>
                   <input autoFocus value={newContent} onChange={e=>setNewContent(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doAdd(proj.id)}
-                    inputMode="text" placeholder="Task name…" style={{flex:1,padding:"12px 16px",borderRadius:14,border:"1.5px solid #e2e8f0",fontSize:15,fontFamily:"inherit",outline:"none",background:"#fff",color:"#1e293b"}}/>
+                    inputMode="text" placeholder="Task name (commas add several)…" style={{flex:1,padding:"12px 16px",borderRadius:14,border:"1.5px solid #e2e8f0",fontSize:15,fontFamily:"inherit",outline:"none",background:"#fff",color:"#1e293b"}}/>
                   <button onClick={()=>setHwPanel(true)} title="Write with stylus"
                     style={{padding:"12px 14px",borderRadius:14,border:"1.5px solid #e2e8f0",background:"#f8fafc",color:"#6366f1",fontSize:18,cursor:"pointer",lineHeight:1}}>✏️</button>
                 </div>
                 {hwPanel && <HandwritingPanel onDone={text=>{setNewContent(text);setHwPanel(false);}} onCancel={()=>setHwPanel(false)}/>}
                 <div style={{display:"flex",gap:8}}>
-                  <input value={newDue} onChange={e=>setNewDue(e.target.value)} inputMode="text" placeholder="Due (e.g. tomorrow)" style={{flex:1,padding:"10px 14px",borderRadius:14,border:"1.5px solid #e2e8f0",fontSize:13,fontFamily:"inherit",outline:"none",background:"#fff",color:"#1e293b"}}/>
+                  <input value={newDue} onChange={e=>setNewDue(e.target.value)} inputMode="text" placeholder="Due: tomorrow unless you type another" style={{flex:1,padding:"10px 14px",borderRadius:14,border:"1.5px solid #e2e8f0",fontSize:13,fontFamily:"inherit",outline:"none",background:"#fff",color:"#1e293b"}}/>
                   <div style={{display:"flex",gap:6}}>
                     {[RABIA,CLARE].map(p=>(
-                      <button key={p.name} onClick={()=>setAssignee(p.name.toLowerCase())} style={{width:40,height:40,borderRadius:"50%",border:`3px solid ${assignee===p.name.toLowerCase()?p.color:"#e2e8f0"}`,background:assignee===p.name.toLowerCase()?p.color:"#fff",color:assignee===p.name.toLowerCase()?"#fff":p.color,fontWeight:800,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>{p.initial}</button>
+                      <button key={p.name} onClick={()=>setAssignee(a=>a===p.name.toLowerCase()?"":p.name.toLowerCase())} style={{width:40,height:40,borderRadius:"50%",border:`3px solid ${assignee===p.name.toLowerCase()?p.color:"#e2e8f0"}`,background:assignee===p.name.toLowerCase()?p.color:"#fff",color:assignee===p.name.toLowerCase()?"#fff":p.color,fontWeight:800,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>{p.initial}</button>
                     ))}
                   </div>
                   <button onClick={()=>doAdd(proj.id)} style={{padding:"10px 20px",borderRadius:14,border:"none",background:projColor,color:"#fff",fontWeight:700,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>Add</button>
@@ -2966,6 +2988,26 @@ const NAV = [
   { id:"settings",  label:"Settings",     color:"#64748b", icon:<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
 ];
 
+// ─── NIGHT DARK SCREEN ───────────────────────────────────────────────────────
+// Wall screen only: midnight to 6am the screen goes black. A tap wakes it; it goes
+// dark again after 3 minutes without a touch. Motion does not wake it.
+const NIGHT_END_HOUR = 6;
+const NIGHT_AWAKE_MS = 3 * 60 * 1000;
+function useNightDark(lastTouch) {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    if (!ON_KIOSK) return;
+    const check = () => {
+      const night = new Date().getHours() < NIGHT_END_HOUR;
+      setDark(night && Date.now() - lastTouch.current > NIGHT_AWAKE_MS);
+    };
+    check();
+    const id = setInterval(check, 10_000);
+    return () => clearInterval(id);
+  }, []);
+  return [dark, setDark];
+}
+
 // ─── ROOT APP ─────────────────────────────────────────────────────────────────
 function AppInner() {
   const [tab,        setTab]        = useState("home");
@@ -2973,6 +3015,13 @@ function AppInner() {
   const [navVisible, setNavVisible] = useState(() => localStorage.getItem('navVisible') === 'true');
   const hub  = useHub();
   const wide = useWide();
+  const lastTouch = useRef(Date.now());
+  const [nightDark, setNightDark] = useNightDark(lastTouch);
+  const wakeFromNight = e => {
+    e.preventDefault(); e.stopPropagation();
+    lastTouch.current = Date.now();
+    setNightDark(false); setScreensaver(false); setTab("home");
+  };
 
   useEffect(() => { localStorage.setItem('navVisible', String(navVisible)); }, [navVisible]);
 
@@ -3122,8 +3171,11 @@ function AppInner() {
     };
   }, []);
 
+  // "milk, eggs, bread" adds three separate items.
   const handleAddTask = async body => {
-    await fetch(`${API}/tasks`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const parts = String(body.content || "").split(",").map(s => s.trim()).filter(Boolean);
+    for (const content of parts)
+      await fetch(`${API}/tasks`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ ...body, content })});
     hub.reload.tasks();
   };
 
@@ -3132,7 +3184,12 @@ function AppInner() {
     <div
       style={{ height:"100vh", display:"flex", flexDirection:"column", background:APP_BG, fontFamily:"'DM Sans','Inter','Ubuntu','Noto Sans',system-ui,sans-serif", overflow:"hidden" }}
       onMouseMove={resetIdle} onMouseDown={resetIdle} onTouchStart={resetIdle} onKeyDown={resetIdle}
+      onPointerDown={()=>{ lastTouch.current = Date.now(); }}
     >
+      {nightDark && (
+        <div onClick={wakeFromNight} onPointerDown={e=>e.stopPropagation()}
+          style={{position:"fixed",inset:0,zIndex:100000,background:"#000",cursor:"none"}}/>
+      )}
       {screensaver && (XMAS
         ? <CozyScreensaver onDismiss={()=>{ setScreensaver(false); setTab("home"); resetIdle(); }}/>
         : <Screensaver onDismiss={()=>{ setScreensaver(false); setTab("home"); resetIdle(); }}/>)}
