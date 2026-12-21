@@ -558,8 +558,9 @@ app.post('/api/cat-training/:id/:action(done|undo)', (req,res) => {
 const catIdeas = require('./catIdeas');
 app.use('/api/cat-photos', express.static(path.join(__dirname, 'cat_photos'), { maxAge:'7d' }), (req,res) => res.sendStatus(404));
 app.get('/api/cat-ideas', (req,res) => res.json(catIdeas.current()));
-app.post('/api/cat-ideas/:id/:action(done|undo)', (req,res) => {
-  try { res.json(req.params.action === 'done' ? catIdeas.complete(req.params.id) : catIdeas.undo(req.params.id)); }
+app.post('/api/cat-ideas/:id/:action(done|skip|undo)', (req,res) => {
+  const { id, action } = req.params;
+  try { res.json(action === 'done' ? catIdeas.complete(id) : action === 'skip' ? catIdeas.skip(id) : catIdeas.undo(id)); }
   catch(e) { res.status(500).json({error:e.message}); }
 });
 

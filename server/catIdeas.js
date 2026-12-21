@@ -1,5 +1,6 @@
 // DIY cat enrichment & toy ideas for the home page card.
 // Ideas are shown in list order; checking one off moves everyone to the next.
+// Skipping sends an idea to the back of the line (after every idea not yet skipped).
 // Progress is kept on disk so the wall screen and phones show the same idea.
 // Keep ids stable: they are what gets stored. Add new ideas anywhere.
 const fs   = require('fs');
@@ -91,8 +92,8 @@ const IDEAS = [
 function load() {
   try {
     const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-    return { done: Array.isArray(s.done) ? s.done : [] };
-  } catch { return { done: [] }; }
+    return { done: Array.isArray(s.done) ? s.done : [], skipped: Array.isArray(s.skipped) ? s.skipped : [] };
+  } catch { return { done: [], skipped: [] }; }
 }
 function save(state) {
   const tmp = STATE_FILE + '.tmp';
@@ -100,9 +101,17 @@ function save(state) {
   fs.renameSync(tmp, STATE_FILE);
 }
 
+// Untried ideas in list order, with skipped ones moved to the back in the order they were skipped.
+function queue({ done, skipped }) {
+  const left = IDEAS.filter(i => !done.includes(i.id));
+  const back = skipped.map(id => left.find(i => i.id === id)).filter(Boolean);
+  return [...left.filter(i => !skipped.includes(i.id)), ...back];
+}
+
 function current() {
-  const { done } = load();
-  const idea = IDEAS.find(i => !done.includes(i.id)) || IDEAS[0];
+  const state = load();
+  const { done } = state;
+  const idea = queue(state)[0] || IDEAS[0];
   const tried = IDEAS.filter(i => done.includes(i.id)).length;
   return { idea, tried: tried % IDEAS.length, total: IDEAS.length };
 }
@@ -111,19 +120,27 @@ function current() {
 // one (or a double tap) don't skip an idea.
 function complete(id) {
   if (current().idea.id !== id) return current();
-  let done = [...load().done, id];
+  const { done: was, skipped } = load();
+  let done = [...was, id];
   if (IDEAS.every(i => done.includes(i.id))) done = []; // all tried: start over
-  save({ done });
+  save({ done, skipped: skipped.filter(s => s !== id) });
+  return current();
+}
+
+function skip(id) {
+  if (current().idea.id !== id) return current();
+  const state = load();
+  save({ done: state.done, skipped: [...state.skipped.filter(s => s !== id), id] });
   return current();
 }
 
 function undo(id) {
   if (!IDEAS.some(i => i.id === id)) return current();
-  const { done } = load();
+  const { done, skipped } = load();
   // An empty list right after a check-off means the list just started over.
   const base = done.length ? done : IDEAS.map(i => i.id);
-  if (base.includes(id)) save({ done: base.filter(d => d !== id) });
+  if (base.includes(id)) save({ done: base.filter(d => d !== id), skipped });
   return current();
 }
 
-module.exports = { IDEAS, current, complete, undo };
+module.exports = { IDEAS, current, complete, skip, undo };

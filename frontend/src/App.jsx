@@ -719,13 +719,17 @@ function HomeCatIdea() {
           <span style={{display:"block",fontSize:13,color:"#64748b",lineHeight:1.5,marginTop:8}}><b>You need:</b> {idea.need}</span>
         </span>
       </button>
-      {idea.by && (
-        <div style={{padding:"0 18px 14px 56px",fontSize:13,color:"#64748b"}}>
+      <div style={{display:"flex",alignItems:"center",gap:12,padding:"0 10px 8px 56px",minHeight:48}}>
+        <div style={{flex:1,minWidth:0,fontSize:13,color:"#64748b"}}>
           {/* The wall screen has no way back from another site, so only phones get a link */}
-          Idea from {ON_KIOSK ? <b>@{idea.by}</b>
-            : <a href={`https://www.tiktok.com/@${idea.by}/video/${idea.video}`} target="_blank" rel="noopener noreferrer" style={{color:ACCENT2,fontWeight:700}}>@{idea.by}</a>} on TikTok
+          {idea.by && <>Idea from {ON_KIOSK ? <b>@{idea.by}</b>
+            : <a href={`https://www.tiktok.com/@${idea.by}/video/${idea.video}`} target="_blank" rel="noopener noreferrer" style={{color:ACCENT2,fontWeight:700}}>@{idea.by}</a>} on TikTok</>}
         </div>
-      )}
+        <button onClick={()=>act(idea,"skip")} disabled={busy} aria-label={`Skip for now: ${idea.title}`}
+          style={{minHeight:44,padding:"0 16px",borderRadius:99,border:`1.5px solid ${ACCENT2}55`,background:"transparent",color:ACCENT2,fontWeight:700,fontSize:14,fontFamily:"inherit",cursor:"pointer",flexShrink:0,opacity:busy?0.5:1}}>
+          Skip →
+        </button>
+      </div>
       {(last || err) && (
         <div style={{display:"flex",alignItems:"center",gap:12,padding:"0 18px",minHeight:48,borderTop:"1px solid #0000000d",fontSize:13,color:"#64748b"}}>
           <span style={{flex:1,minWidth:0}}>{err ? "Couldn't save that. Try again." : `Done: ${last.title}`}</span>
