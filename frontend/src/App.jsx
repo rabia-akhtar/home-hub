@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo, Component } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, memo, Component } from "react";
 import { createPortal } from "react-dom";
 
 const API = "/api";
@@ -193,6 +193,118 @@ function Pill({ label, color, bg }) {
 }
 
 
+// ─── HEADER SKY ──────────────────────────────────────────────────────────────
+// The header looks like the sky outside. Rain, snow or storms anywhere in the next
+// 10 hours win over the current sky, so it already looks rainy in the morning.
+const SKY_HOURS = 10;
+const isSnowCode  = c => (c>=71&&c<=77)||c===85||c===86;
+const isRainCode  = c => (c>=51&&c<=67)||(c>=80&&c<=82);
+const isStormCode = c => c>=95;
+const localHourKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}T${String(d.getHours()).padStart(2,"0")}`;
+
+function nextHours(wx, n = SKY_HOURS) {
+  const h = wx?.hourly; if (!h?.time) return [];
+  const key = localHourKey(new Date());
+  const start = h.time.findIndex(t => t.slice(0,13) >= key);
+  if (start < 0) return [];
+  return h.time.slice(start, start + n).map((t,i) => ({
+    time: t, code: h.weather_code?.[start+i] ?? 0, prob: h.precipitation_probability?.[start+i] ?? 0,
+  }));
+}
+
+function skyMood(wx) {
+  const code = wx?.current?.weather_code ?? 0;
+  const hrs  = nextHours(wx);
+  const wet  = h => h.prob >= 40 || isRainCode(h.code) || isSnowCode(h.code) || isStormCode(h.code);
+  let kind;
+  if (isStormCode(code) || hrs.some(h => isStormCode(h.code) && h.prob >= 30)) kind = "storm";
+  else if (isSnowCode(code) || hrs.some(h => isSnowCode(h.code) && wet(h)))  kind = "snow";
+  else if (isRainCode(code) || hrs.some(h => wet(h)))                         kind = "rain";
+  else if (code === 45 || code === 48) kind = "fog";
+  else if (code === 3)                 kind = "cloudy";
+  else if (code === 1 || code === 2)   kind = "partly";
+  else                                 kind = "clear";
+  const now = new Date();
+  const rise = wx?.daily?.sunrise?.[0] ? new Date(wx.daily.sunrise[0]) : null;
+  const set  = wx?.daily?.sunset?.[0]  ? new Date(wx.daily.sunset[0])  : null;
+  const night = rise && set ? (now < rise || now > set) : (now.getHours() < 7 || now.getHours() >= 17);
+  // Preview any sky with ?sky=rain or ?sky=snow-night
+  const forced = new URLSearchParams(window.location.search).get("sky");
+  if (forced) { const [k, n] = forced.split("-"); if (SKY_BG[k]) return { kind:k, night:n === "night" }; }
+  return { kind, night };
+}
+
+const SKY_BG = {
+  clear:  ["linear-gradient(180deg,#2a5f95 0%,#4a86bf 70%,#6c9fcf 100%)", "linear-gradient(180deg,#070f26 0%,#13214a 70%,#1f2f5e 100%)"],
+  partly: ["linear-gradient(180deg,#36608a 0%,#5b84ab 70%,#7898b8 100%)", "linear-gradient(180deg,#0e1730 0%,#1f2b4a 70%,#2b3858 100%)"],
+  cloudy: ["linear-gradient(180deg,#4f5b68 0%,#6b7785 70%,#7d8895 100%)", "linear-gradient(180deg,#191e26 0%,#2a313c 70%,#343c48 100%)"],
+  fog:    ["linear-gradient(180deg,#5d656e 0%,#7c848c 70%,#8d949b 100%)", "linear-gradient(180deg,#22272d 0%,#363c43 70%,#40464d 100%)"],
+  rain:   ["linear-gradient(180deg,#2c3846 0%,#43505f 70%,#4f5c6b 100%)", "linear-gradient(180deg,#121821 0%,#222b37 70%,#2a3440 100%)"],
+  snow:   ["linear-gradient(180deg,#4a5767 0%,#6b7888 70%,#7e8a99 100%)", "linear-gradient(180deg,#1a2130 0%,#2c3546 70%,#364052 100%)"],
+  storm:  ["linear-gradient(180deg,#171b26 0%,#2a3040 70%,#323a4c 100%)", "linear-gradient(180deg,#0b0d14 0%,#1a1e2a 70%,#222736 100%)"],
+};
+
+const SKY_CSS = `
+@keyframes skyFall  { from { transform: translate3d(0,-30px,0) rotate(12deg); } to { transform: translate3d(-40px,340px,0) rotate(12deg); } }
+@keyframes skySnow  { 0% { transform: translate3d(0,-20px,0); } 50% { transform: translate3d(14px,150px,0); } 100% { transform: translate3d(-6px,330px,0); } }
+@keyframes skyDrift { from { transform: translate3d(-40vw,0,0); } to { transform: translate3d(110vw,0,0); } }
+@keyframes skyTwinkle { 0%,100% { opacity:.25; } 50% { opacity:.9; } }
+@keyframes skyFlash { 0%,90%,93%,100% { opacity:0; } 91% { opacity:.55; } 92% { opacity:.1; } 92.5% { opacity:.4; } }
+@keyframes skyFog { from { transform: translate3d(-30%,0,0); } to { transform: translate3d(30%,0,0); } }
+`;
+
+// Same random layout every render (seeded), so the drops don't jump around.
+const seeded = (n, seed) => Array.from({length:n}, (_,i) => { const x = Math.sin((i+1)*seed)*10000; return x - Math.floor(x); });
+
+const SkyLayer = memo(function SkyLayer({ kind, night }) {
+  const r = useMemo(() => ({ a: seeded(80, 12.9898), b: seeded(80, 78.233), c: seeded(80, 37.719) }), []);
+  const cloudCount = { partly:3, cloudy:6, rain:5, snow:4, storm:6, fog:2, clear:0 }[kind];
+  const rain  = kind === "rain" || kind === "storm";
+  const drops = kind === "storm" ? 80 : 55;
+  return (
+    <div aria-hidden style={{position:"absolute",inset:0,overflow:"hidden",pointerEvents:"none"}}>
+      <style>{SKY_CSS}</style>
+      {/* sun / moon */}
+      {(kind === "clear" || kind === "partly") && !night && (
+        <div style={{position:"absolute",right:"8%",top:-70,width:220,height:220,borderRadius:"50%",
+          background:"radial-gradient(circle, rgba(255,226,140,0.75) 0%, rgba(255,210,110,0.35) 30%, rgba(255,200,100,0) 70%)"}}/>
+      )}
+      {night && (kind === "clear" || kind === "partly") && <>
+        {r.a.slice(0,40).map((x,i) => (
+          <div key={"s"+i} style={{position:"absolute",left:`${x*100}%`,top:`${r.b[i]*90}%`,width:r.c[i]>0.8?3:2,height:r.c[i]>0.8?3:2,borderRadius:"50%",background:"#fff",
+            animation:`skyTwinkle ${2+r.c[i]*3}s ease-in-out ${r.b[i]*3}s infinite`}}/>
+        ))}
+        <div style={{position:"absolute",right:"34%",top:18,width:40,height:40,borderRadius:"50%",background:"#f4ecd6",boxShadow:"0 0 40px 10px rgba(244,236,214,0.25)"}}/>
+      </>}
+      {/* clouds */}
+      {Array.from({length:cloudCount}).map((_,i) => (
+        <div key={"c"+i} style={{position:"absolute",left:0,top:`${r.a[i+40]*70-10}%`,width:`${180+r.b[i+40]*180}px`,height:`${60+r.c[i+40]*50}px`,borderRadius:"50%",
+          background:`radial-gradient(ellipse at center, rgba(255,255,255,${night?0.10:rain?0.14:0.32}) 0%, rgba(255,255,255,0) 70%)`,
+          animation:`skyDrift ${70+r.c[i+40]*60}s linear ${-r.a[i+40]*120}s infinite`}}/>
+      ))}
+      {/* fog bands */}
+      {kind === "fog" && [0,1,2].map(i => (
+        <div key={"f"+i} style={{position:"absolute",left:"-30%",width:"160%",top:`${20+i*28}%`,height:"30%",
+          background:"linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.22) 50%, rgba(255,255,255,0) 100%)",
+          animation:`skyFog ${30+i*12}s ease-in-out ${-i*9}s infinite alternate`}}/>
+      ))}
+      {/* rain */}
+      {rain && r.a.slice(0,drops).map((x,i) => (
+        <div key={"r"+i} style={{position:"absolute",left:`${x*110}%`,top:-30,width:1.5,height:16+r.b[i]*12,
+          background:"linear-gradient(180deg, rgba(200,220,255,0) 0%, rgba(200,220,255,0.6) 100%)",
+          animation:`skyFall ${0.6+r.c[i]*0.5}s linear ${-r.b[i]*2}s infinite`}}/>
+      ))}
+      {/* snow */}
+      {kind === "snow" && r.a.slice(0,50).map((x,i) => (
+        <div key={"n"+i} style={{position:"absolute",left:`${x*100}%`,top:-20,width:3+r.b[i]*4,height:3+r.b[i]*4,borderRadius:"50%",background:"rgba(255,255,255,0.85)",
+          animation:`skySnow ${5+r.c[i]*6}s linear ${-r.b[i]*10}s infinite`}}/>
+      ))}
+      {/* lightning */}
+      {kind === "storm" && <div style={{position:"absolute",inset:0,background:"#e8eeff",animation:"skyFlash 9s linear infinite"}}/>}
+    </div>
+  );
+});
+
 // ─── HEADER ───────────────────────────────────────────────────────────────────
 function Header({ wx, sun, onStartScreensaver }) {
   const [now, setNow] = useState(new Date());
@@ -203,9 +315,6 @@ function Header({ wx, sun, onStartScreensaver }) {
   const code = cur?.weather_code;
   const sunset = sun?.sunset;
 
-  // ── Weather advisories (shown as slim strip in header) ────────────────────
-  const _today2 = new Date(); _today2.setHours(0,0,0,0);
-  const todayStr2 = _today2.toISOString().slice(0,10);
   const nowHourIso = new Date().toISOString().slice(0,13); // e.g. "2025-05-01T14"
   const fmtHour = t => { const d=new Date(t+':00'); return d.toLocaleTimeString('en-US',{hour:'numeric',hour12:true}); };
 
@@ -216,18 +325,16 @@ function Header({ wx, sun, onStartScreensaver }) {
   else if(uv2>=6) advisories2.push({icon:"🌞",msg:`High UV (${uv2}) — sunscreen and a hat before heading out.`});
   else if(uv2>=3) advisories2.push({icon:"🌤️",msg:`Moderate UV (${uv2}) — pop on some SPF before heading out.`});
 
-  // Only look at remaining hours today (current hour onwards)
-  const todayHrs2 = wx?.hourly?.time?.reduce((acc,t,i)=>{
-    if(t.startsWith(todayStr2) && t.slice(0,13)>=nowHourIso)
-      acc.push({time:t, prob:wx.hourly.precipitation_probability?.[i]??0, code:wx.hourly.weather_code?.[i]??0});
-    return acc;
-  },[]) ?? [];
+  // Next 10 hours, the same window the sky uses
+  const todayHrs2 = nextHours(wx);
   const maxRain2   = Math.max(0,...todayHrs2.map(h=>h.prob));
   const hasStorm2  = todayHrs2.some(h=>h.code>=95);
   const firstStorm = todayHrs2.find(h=>h.code>=95);
   const firstRain  = todayHrs2.find(h=>h.prob>=40);
 
+  const firstSnow  = todayHrs2.find(h=>isSnowCode(h.code));
   if(hasStorm2)        advisories2.push({icon:"⛈️", msg:`Thunderstorms from ${fmtHour(firstStorm.time)} — stay safe!`});
+  else if(firstSnow)    advisories2.push({icon:"🌨️", msg:`Snow from ${fmtHour(firstSnow.time)} — wrap up warm!`});
   else if(maxRain2>=70) advisories2.push({icon:"🌧️", msg:`Heavy rain from ${fmtHour(firstRain.time)} (${maxRain2}%) — grab your umbrella!`});
   else if(maxRain2>=40) advisories2.push({icon:"🌦️", msg:`Rain possible from ${fmtHour(firstRain.time)} (${maxRain2}%) — worth packing an umbrella.`});
 
@@ -235,15 +342,20 @@ function Header({ wx, sun, onStartScreensaver }) {
   if(windMph2>=35) advisories2.push({icon:"🌬️",msg:`Very windy (${Math.round(windMph2)} mph) — hold onto your hat!`});
 
   // Lodge-style header colours
-  const HDR_TEXT   = XMAS ? HOLLY.cream : "#dbeafe";
-  const HDR_MUTED  = XMAS ? "rgba(240,225,202,0.6)" : "rgba(219,234,254,0.6)";
-  const HDR_PILL   = XMAS ? "rgba(27,27,27,0.28)"   : "rgba(37,99,168,0.25)";
-  const HDR_BORDER = XMAS ? HOLLY.gold              : "#2563A8";
+  const HDR_TEXT   = "#fbf6ec";
+  const HDR_MUTED  = "rgba(251,246,236,0.78)";
+  const HDR_PILL   = "rgba(0,0,0,0.26)";
+  const HDR_BORDER = XMAS ? HOLLY.gold : "#2563A8";
 
   const mobile = window.innerWidth < 700;
+  const sky = skyMood(wx);
+  const hi = wx?.daily?.temperature_2m_max?.[0], lo = wx?.daily?.temperature_2m_min?.[0];
   return (
-    <div style={{ background:GRAD, padding: mobile ? "calc(env(safe-area-inset-top, 0px) + 8px) 16px 10px" : "22px 28px 18px", flexShrink:0,
-                  borderBottom:`3px solid ${HDR_BORDER}` }}>
+    <div style={{ position:"relative", overflow:"hidden", background: wx ? SKY_BG[sky.kind][sky.night?1:0] : GRAD, transition:"background 2s",
+                  padding: mobile ? "calc(env(safe-area-inset-top, 0px) + 8px) 16px 10px" : "22px 28px 18px", flexShrink:0,
+                  borderBottom:`3px solid ${HDR_BORDER}`, textShadow:"0 1px 6px rgba(0,0,0,0.35)" }}>
+      {wx && <SkyLayer kind={sky.kind} night={sky.night}/>}
+      <div style={{ position:"relative" }}>
       {/* Top row: clock + date | buttons */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:12, marginBottom: mobile ? 8 : 14 }}>
         <div style={{ minWidth:0, display: mobile ? "flex" : "block", alignItems:"baseline", gap:10 }}>
@@ -272,13 +384,15 @@ function Header({ wx, sun, onStartScreensaver }) {
       </div>
 
       {/* Bottom row: weather + sunset pills */}
-      <div style={{ display:"flex", gap:10, alignItems:"center" }}>
+      <div style={{ display:"flex", gap:10, alignItems:"stretch", flexWrap:"wrap" }}>
         {cur && (
-          <div style={{ display:"flex",alignItems:"center",gap:10,background:HDR_PILL,borderRadius:14,padding:"9px 16px",flex:1 }}>
-            <WxIcon code={code} size={28}/>
-            <div>
-              <div style={{fontSize:20,fontWeight:700,color:HDR_TEXT,lineHeight:1}}>{Math.round(cur.temperature_2m)}°F</div>
-              <div style={{fontSize:11,color:HDR_MUTED}}>{wxL(code)} · {Math.round(cur.wind_speed_10m)} mph</div>
+          <div style={{ display:"flex",alignItems:"center",gap: mobile ? 12 : 16,background:HDR_PILL,borderRadius:16,padding: mobile ? "10px 16px" : "12px 20px",flex:1,minWidth:0 }}>
+            <WxIcon code={code} size={mobile ? 44 : 64}/>
+            <div style={{minWidth:0}}>
+              <div style={{fontSize: mobile ? 34 : 52,fontWeight:700,color:HDR_TEXT,lineHeight:1,letterSpacing:-1}}>{Math.round(cur.temperature_2m)}°F</div>
+              <div style={{fontSize: mobile ? 13 : 16,fontWeight:600,color:HDR_MUTED,marginTop:4,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+                {wxL(code)}{hi!=null && ` · H ${Math.round(hi)}° L ${Math.round(lo)}°`}{!mobile && ` · ${Math.round(cur.wind_speed_10m)} mph`}
+              </div>
             </div>
           </div>
         )}
@@ -294,9 +408,10 @@ function Header({ wx, sun, onStartScreensaver }) {
         {advisories2.map((a,i)=>(
           <div key={i} style={{display:"flex",alignItems:"center",gap:6,background:HDR_PILL,borderRadius:99,padding:"7px 14px"}}>
             <span style={{fontSize:15}}>{a.icon}</span>
-            <span style={{fontSize:11,fontWeight:600,color:HDR_TEXT}}>{a.msg}</span>
+            <span style={{fontSize: mobile ? 11 : 14,fontWeight:600,color:HDR_TEXT}}>{a.msg}</span>
           </div>
         ))}
+      </div>
       </div>
     </div>
   );
@@ -779,7 +894,7 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
 
   // Portal to <body> so the sheet sits above the bottom tab bar; it scrolls when taller than the screen (phones).
   return createPortal(
-    <div style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,0.45)",display:"flex",alignItems:"flex-end",justifyContent:"center"}}
+    <div style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,0.45)",display:"flex",alignItems:"flex-end",justifyContent:"center",fontFamily:"'DM Sans','Inter','Ubuntu','Noto Sans',system-ui,sans-serif"}}
          onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div style={{width:"100%",maxWidth:760,maxHeight:"calc(100dvh - 24px)",overflowY:"auto",overscrollBehavior:"contain",WebkitOverflowScrolling:"touch",touchAction:"pan-y",background:sheetBg,borderRadius:"24px 24px 0 0",padding:"22px 24px calc(env(safe-area-inset-bottom, 0px) + 32px)",boxShadow:"0 -8px 40px rgba(0,0,0,0.18)",display:"flex",flexDirection:"column",gap:16}}>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
