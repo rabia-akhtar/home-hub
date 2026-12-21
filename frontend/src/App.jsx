@@ -1049,20 +1049,12 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
     const pKey  = person.name.toLowerCase();
     return (
       <div style={{display:"flex",flexDirection:"column",gap:12,...(growable?{height:"100%"}:{})}}>
-        {/* Avatar */}
-        <div style={{...CARD,overflow:"hidden"}}>
-          <div style={{background:`linear-gradient(135deg,${person.color}22,${person.color}08)`,padding:"14px 16px",display:"flex",alignItems:"center",gap:12}}>
-            <Av person={person} size={48}/>
-            <div style={{fontSize:17,fontWeight:800,color:"#1e293b"}}>{person.name}</div>
-          </div>
-        </div>
-
         {/* Overdue */}
         {myOverdue.length>0 && (
           <div style={{...CARD,overflow:"hidden",border:"2px solid #fca5a550"}}>
             <div style={{padding:"8px 14px",borderBottom:"1px solid #fef2f2",background:"#fef2f2",display:"flex",alignItems:"center",gap:8}}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#ef4444" strokeWidth="2"/><line x1="12" y1="8" x2="12" y2="13" stroke="#ef4444" strokeWidth="2" strokeLinecap="round"/><circle cx="12" cy="16.5" r="1" fill="#ef4444"/></svg>
-              <div style={{fontSize:12,fontWeight:700,color:"#ef4444"}}>Overdue</div>
+              <div style={{fontSize:12,fontWeight:700,color:"#ef4444"}}>{person.name} · Overdue</div>
               <span style={{fontSize:11,color:"#fca5a8",marginLeft:2}}>{myOverdue.length}</span>
             </div>
             {myOverdue.map(t=><HomeDailyTaskRow key={t.id} task={t} onComplete={onCompleteTask} onDelete={onDeleteTask} uidMap={uidMap}/>)}
@@ -1074,7 +1066,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
           <div style={{...CARD,overflow:"hidden"}}>
             <div style={{padding:"10px 14px",borderBottom:"1px solid #f1f5f9",background:"#fafafa",display:"flex",alignItems:"center",gap:8}}>
               <TaskIcon color={person.color}/>
-              <div style={{fontSize:12,fontWeight:700,color:"#1e293b"}}>Due Today</div>
+              <div style={{fontSize:12,fontWeight:700,color:"#1e293b"}}>{person.name} · Due Today</div>
               <span style={{fontSize:11,color:"#94a3b8",marginLeft:2}}>{myTasks.length}</span>
             </div>
             {myTasks.map(t=><HomeDailyTaskRow key={t.id} task={t} onComplete={onCompleteTask} onDelete={onDeleteTask} uidMap={uidMap}/>)}
@@ -1086,7 +1078,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
           <div style={{...CARD,overflow:"hidden"}}>
             <div style={{padding:"10px 14px",borderBottom:"1px solid #f1f5f9",background:`linear-gradient(135deg,${person.color}10,${person.color}05)`,display:"flex",alignItems:"center",gap:8}}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke={person.color} strokeWidth="2"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke={person.color} strokeWidth="2" strokeLinecap="round"/></svg>
-              <div style={{fontSize:12,fontWeight:700,color:"#1e293b"}}>Personal</div>
+              <div style={{fontSize:12,fontWeight:700,color:"#1e293b"}}>{person.name} · Personal</div>
               <span style={{fontSize:11,color:"#94a3b8",marginLeft:2}}>{personalTasks.length}</span>
             </div>
             {personalTasks.map(t=><HomeDailyTaskRow key={t.id} task={t} onComplete={onCompleteTask} onDelete={onDeleteTask} uidMap={uidMap}/>)}
@@ -1098,7 +1090,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
           <div style={{...CARD,overflow:"hidden",...(growable?{flex:1,display:"flex",flexDirection:"column",minHeight:0}:{})}}>
             <div style={{padding:"10px 14px",borderBottom:"1px solid #f1f5f9",background:"#fafafa",display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
               <CalIcon color={person.color}/>
-              <div style={{fontSize:12,fontWeight:700,color:"#1e293b"}}>Today</div>
+              <div style={{fontSize:12,fontWeight:700,color:"#1e293b"}}>{person.name} · Today</div>
               {authOk===false && <a href="/api/auth/google" target="_blank" rel="noreferrer" style={{fontSize:10,color:person.color,fontWeight:600,marginLeft:"auto"}}>Connect →</a>}
             </div>
             {growable
@@ -1133,17 +1125,11 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
   const hasFamilyContent = familyTasks.length > 0 || overdueFamily.length > 0;
   const familyCol = hasFamilyContent ? (
     <div style={{display:"flex",flexDirection:"column",gap:12}}>
-      <div style={{...CARD,overflow:"hidden",border:"1px solid #a78bfa30"}}>
-        <div style={{background:"linear-gradient(135deg,#6366f112,#a78bfa08)",padding:"14px 16px",display:"flex",alignItems:"center",gap:12}}>
-          <div style={{width:48,height:48,borderRadius:"50%",background:"linear-gradient(135deg,#6366f1,#a78bfa)",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,fontSize:18,color:"#fff",border:"3px solid rgba(255,255,255,0.85)",flexShrink:0}}>F</div>
-          <div style={{fontSize:17,fontWeight:800,color:"#1e293b"}}>Family</div>
-        </div>
-      </div>
       {overdueFamily.length>0 && (
         <div style={{...CARD,overflow:"hidden",border:"2px solid #fca5a550"}}>
           <div style={{padding:"8px 14px",borderBottom:"1px solid #fef2f2",background:"#fef2f2",display:"flex",alignItems:"center",gap:8}}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#ef4444" strokeWidth="2"/><line x1="12" y1="8" x2="12" y2="13" stroke="#ef4444" strokeWidth="2" strokeLinecap="round"/><circle cx="12" cy="16.5" r="1" fill="#ef4444"/></svg>
-            <div style={{fontSize:12,fontWeight:700,color:"#ef4444"}}>Overdue</div>
+            <div style={{fontSize:12,fontWeight:700,color:"#ef4444"}}>Family · Overdue</div>
             <span style={{fontSize:11,color:"#fca5a8",marginLeft:2}}>{overdueFamily.length}</span>
           </div>
           {overdueFamily.map(t=><HomeDailyTaskRow key={t.id} task={t} onComplete={onCompleteTask} onDelete={onDeleteTask} uidMap={uidMap}/>)}
@@ -1153,7 +1139,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
         <div style={{...CARD,overflow:"hidden"}}>
           <div style={{padding:"10px 14px",borderBottom:"1px solid #f1f5f9",background:"#fafafa",display:"flex",alignItems:"center",gap:8}}>
             <TaskIcon color="#6366f1"/>
-            <div style={{fontSize:12,fontWeight:700,color:"#1e293b"}}>Due Today</div>
+            <div style={{fontSize:12,fontWeight:700,color:"#1e293b"}}>Family · Due Today</div>
             <span style={{fontSize:11,color:"#94a3b8",marginLeft:2}}>{familyTasks.length}</span>
           </div>
           {familyTasks.map(t=><HomeDailyTaskRow key={t.id} task={t} onComplete={onCompleteTask} onDelete={onDeleteTask} uidMap={uidMap}/>)}
