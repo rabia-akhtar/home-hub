@@ -561,6 +561,22 @@ app.get('/api/lan-address', (req,res) => {
   res.json({ url: ip ? `http://${ip}:${PORT}` : null });
 });
 
+// Guest mode PIN. Set GUEST_PIN in server/.env (never in the repo). Five wrong tries lock it for 5 minutes.
+const guestPin = { fails: 0, lockedUntil: 0 };
+app.get('/api/guest', (req,res) => res.json({ pinSet: !!process.env.GUEST_PIN }));
+app.post('/api/guest/unlock', (req,res) => {
+  const pin = String(process.env.GUEST_PIN || '');
+  if (!pin) return res.status(503).json({ ok:false, error:'No guest PIN is set on the hub.' });
+  const wait = guestPin.lockedUntil - Date.now();
+  if (wait > 0) return res.status(429).json({ ok:false, error:`Too many tries. Wait ${Math.ceil(wait/60000)} min.` });
+  const tryPin = String(req.body?.pin ?? '');
+  const a = require('crypto').createHash('sha256').update(tryPin).digest();
+  const b = require('crypto').createHash('sha256').update(pin).digest();
+  if (require('crypto').timingSafeEqual(a, b)) { guestPin.fails = 0; return res.json({ ok:true }); }
+  if (++guestPin.fails >= 5) { guestPin.fails = 0; guestPin.lockedUntil = Date.now() + 5*60*1000; }
+  res.status(401).json({ ok:false, error:'Wrong PIN' });
+});
+
 // Cat enrichment idea card on the home page
 const catIdeas = require('./catIdeas');
 app.use('/api/cat-photos', express.static(path.join(__dirname, 'cat_photos'), { maxAge:'7d' }), (req,res) => res.sendStatus(404));

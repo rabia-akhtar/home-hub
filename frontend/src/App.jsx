@@ -2741,7 +2741,9 @@ function BudgetTab() {
 // ─── SETTINGS TAB ────────────────────────────────────────────────────────────
 function SettingsTab({ zoom, zoomIn, zoomOut, resetZoom, wide, navVisible, setNavVisible, onGuestMode }) {
   const [lan, setLan] = useState(null);
+  const [pinSet, setPinSet] = useState(null);
   useEffect(() => { fetch(`${API}/lan-address`).then(r=>r.json()).then(d=>setLan(d.url||null)).catch(()=>{}); }, []);
+  useEffect(() => { fetch(`${API}/guest`).then(r=>r.json()).then(d=>setPinSet(!!d.pinSet)).catch(()=>{}); }, []);
   const label = { fontSize:15, fontWeight:700, color:"#1e293b" };
   const hint  = { fontSize:12, color:"#94a3b8", marginTop:2 };
   const round = { width:52, height:52, borderRadius:"50%", border:`2px solid ${ACCENT_D}22`, background:"transparent",
@@ -2781,10 +2783,12 @@ function SettingsTab({ zoom, zoomIn, zoomOut, resetZoom, wide, navVisible, setNa
         <div style={row}>
           <div>
             <div style={label}>Guest mode</div>
-            <div style={hint}>Shows only lights, time and weather. Hold the button at the bottom for 3 seconds to leave.</div>
+            <div style={hint}>{pinSet === false
+              ? "Set a guest PIN on the hub first (GUEST_PIN in server/.env)."
+              : "Shows only lights, time and weather. To leave, hold the button at the bottom for 3 seconds and enter your PIN."}</div>
           </div>
-          <button onClick={onGuestMode}
-            style={{flexShrink:0,padding:"12px 18px",minHeight:48,borderRadius:12,border:"none",background:ACCENT3,color:"#fff",fontWeight:800,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>
+          <button onClick={onGuestMode} disabled={!pinSet}
+            style={{flexShrink:0,padding:"12px 18px",minHeight:48,borderRadius:12,border:"none",background:ACCENT3,color:"#fff",fontWeight:800,fontSize:14,cursor:pinSet?"pointer":"not-allowed",opacity:pinSet?1:0.4,fontFamily:"inherit"}}>
             Turn on
           </button>
         </div>
@@ -3118,18 +3122,60 @@ function FindMyTab() {
 // ─── NAV ─────────────────────────────────────────────────────────────────────
 // ─── GUEST MODE ──────────────────────────────────────────────────────────────
 // Lights, time and weather only. On the wall screen it is switched on in Settings and left
-// by holding a button; a phone opened with ?guest in the link always shows it.
+// by holding a button and entering the PIN (GUEST_PIN in server/.env); a phone opened with
+// ?guest in the link always shows it.
 // It hides the rest of the app — it is not a lock: the API is still open on the home network.
 const GUEST_LINK = new URLSearchParams(window.location.search).has("guest");
 const GUEST_HOLD_MS = 3000;
 
+function GuestPinPad({ onUnlock, onCancel }) {
+  const [pin, setPin] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!pin || busy) return;
+    setBusy(true);
+    try {
+      const r = await fetch(`${API}/guest/unlock`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ pin }) });
+      const d = await r.json().catch(() => ({}));
+      if (d.ok) return onUnlock();
+      setMsg(d.error || "Wrong PIN");
+    } catch { setMsg("Couldn't reach the hub. Try again."); }
+    setPin(""); setBusy(false);
+  };
+  const key = { height:64, borderRadius:16, border:"1.5px solid #00000014", background:"#fff", fontSize:26, fontWeight:700, color:"#1e293b", cursor:"pointer", fontFamily:"inherit" };
+  return createPortal(
+    <div style={{position:"fixed",inset:0,zIndex:2000,background:"rgba(0,0,0,0.5)",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'DM Sans','Inter','Ubuntu','Noto Sans',system-ui,sans-serif"}}
+         onClick={e => { if (e.target === e.currentTarget) onCancel(); }}>
+      <div style={{width:300,background:"#f8fafc",borderRadius:24,padding:22,display:"flex",flexDirection:"column",gap:14,boxShadow:"0 12px 40px rgba(0,0,0,0.3)"}}>
+        <div style={{fontSize:18,fontWeight:800,color:"#1e293b",textAlign:"center"}}>Enter PIN to exit</div>
+        <div style={{height:36,display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
+          {pin ? [...pin].map((_,i) => <span key={i} style={{width:14,height:14,borderRadius:"50%",background:"#1e293b"}}/>)
+               : <span style={{fontSize:14,fontWeight:600,color: msg ? "#dc2626" : "#94a3b8"}}>{msg || "Guest mode stays on without it"}</span>}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10}}>
+          {["1","2","3","4","5","6","7","8","9"].map(n =>
+            <button key={n} onClick={() => { setMsg(""); setPin(p => (p + n).slice(0, 12)); }} style={key}>{n}</button>)}
+          <button onClick={() => setPin(p => p.slice(0, -1))} aria-label="Delete" style={{...key,fontSize:20,background:"transparent"}}>⌫</button>
+          <button onClick={() => { setMsg(""); setPin(p => (p + "0").slice(0, 12)); }} style={key}>0</button>
+          <button onClick={submit} disabled={!pin || busy} style={{...key,fontSize:16,fontWeight:800,background:"#1e293b",color:"#fff",opacity:(!pin||busy)?0.4:1}}>OK</button>
+        </div>
+        <button onClick={onCancel} style={{minHeight:44,border:"none",background:"transparent",color:"#64748b",fontSize:14,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Cancel</button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 function HoldToExit({ onExit }) {
   const [holding, setHolding] = useState(false);
+  const [asking, setAsking] = useState(false);
   const timer = useRef(null);
-  const start = e => { e.preventDefault(); setHolding(true); timer.current = setTimeout(onExit, GUEST_HOLD_MS); };
+  const start = e => { e.preventDefault(); setHolding(true); timer.current = setTimeout(() => { setHolding(false); setAsking(true); }, GUEST_HOLD_MS); };
   const stop  = () => { clearTimeout(timer.current); setHolding(false); };
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
+    <>
     <button onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={e=>e.preventDefault()}
       style={{position:"relative",overflow:"hidden",alignSelf:"center",marginTop:8,padding:"14px 22px",minHeight:48,borderRadius:99,
         border:"1.5px solid #00000018",background:"transparent",color:"#64748b",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit",touchAction:"none"}}>
@@ -3137,6 +3183,9 @@ function HoldToExit({ onExit }) {
         transition: holding ? `transform ${GUEST_HOLD_MS}ms linear` : "transform 0.2s"}}/>
       <span style={{position:"relative"}}>{holding ? "Keep holding…" : "Hold to exit guest mode"}</span>
     </button>
+    {/* Outside the button: React events from a portal still bubble to its parent component */}
+    {asking && <GuestPinPad onUnlock={onExit} onCancel={() => setAsking(false)}/>}
+    </>
   );
 }
 
