@@ -3122,6 +3122,7 @@ const NAV = [
 // Motion does not wake it. The server also watches the touchscreen while it is off.
 const NIGHT_END_HOUR = 6;
 const NIGHT_AWAKE_MS = 3 * 60 * 1000;
+const NIGHT_STANDBY = false;
 function useNightDark(lastTouch) {
   const [dark, setDark] = useState(false);
   useEffect(() => {
@@ -3134,10 +3135,12 @@ function useNightDark(lastTouch) {
     const id = setInterval(check, 10_000);
     return () => clearInterval(id);
   }, []);
-  // Switch the real display with the dark state.
+  // Standby would give a true 0%, but this display drops its touchscreen ~10s into
+  // standby, so a tap could not wake it. Keep the display on (black) and only make
+  // sure it is on. Set NIGHT_STANDBY to true if waking another way (e.g. motion).
   useEffect(() => {
     if (!ON_KIOSK) return;
-    fetch(`${API}/display/${dark ? "off" : "on"}`, { method:"POST" }).catch(()=>{});
+    fetch(`${API}/display/${dark && NIGHT_STANDBY ? "off" : "on"}`, { method:"POST" }).catch(()=>{});
   }, [dark]);
   // If the server saw a tap while the display was off, wake up here too.
   useEffect(() => {
