@@ -705,6 +705,11 @@ function HomeCatTraining() {
   );
 }
 
+// Local YYYY-MM-DD, `days` from today.
+const isoDay = (days = 0) => { const d = new Date(); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+// Opens the calendar on any tap in the field, not just on the small icon.
+const openPicker = e => { try { e.currentTarget.showPicker(); } catch {} };
+
 // ─── HOME QUICK-ADD SHEET ────────────────────────────────────────────────────
 function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
   const groceriesProj = projs.find(p => p.name.toLowerCase() === "groceries");
@@ -718,7 +723,7 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
   const [mode,   setMode]   = useState("draw");
   const [text,   setText]   = useState("");
   const [dest,   setDest]   = useState("task");
-  const [when,   setWhen]   = useState("tomorrow");
+  const [when,   setWhen]   = useState(() => isoDay(1)); // YYYY-MM-DD
   const [status, setStatus] = useState("idle"); // idle|reading|error
   const [saving, setSaving] = useState(false);
   const reqId = useRef(0);
@@ -747,7 +752,7 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
     const body = { content };
     if (dest === "grocery") body.project_id = groceriesProj.id;
     else {
-      body.due_string = when;
+      body.due_date = when;
       if (dest === "rabia" || dest === "clare") body.assignee_id = dest;
     }
     setSaving(true);
@@ -833,7 +838,7 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
           <div>
             <div style={{fontSize:12,fontWeight:800,letterSpacing:1.5,textTransform:"uppercase",color:mutedCol,marginBottom:8}}>Due</div>
             <div style={{display:"flex",gap:10}}>
-              {[["today","Today"],["tomorrow","Tomorrow"]].map(([id,label]) => {
+              {[[isoDay(0),"Today"],[isoDay(1),"Tomorrow"]].map(([id,label]) => {
                 const on = when === id;
                 return (
                   <button key={id} onClick={() => setWhen(id)}
@@ -843,6 +848,12 @@ function QuickAddSheet({ projs, uidMap, onAdd, onClose }) {
                   </button>
                 );
               })}
+              <input type="date" value={when} min={isoDay(0)} onClick={openPicker}
+                onChange={e => e.target.value && setWhen(e.target.value)}
+                style={{flex:1.3,minHeight:52,borderRadius:16,padding:"0 12px",fontFamily:"inherit",fontSize:16,fontWeight:800,cursor:"pointer",
+                  border:`2px solid ${textCol}`,
+                  background: when !== isoDay(0) && when !== isoDay(1) ? textCol : "transparent",
+                  color: when !== isoDay(0) && when !== isoDay(1) ? sheetBg : textCol, colorScheme:"light"}}/>
             </div>
           </div>
         )}
@@ -1115,7 +1126,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
 function TasksTab({ tasks, projs, onComplete, onDelete, onAdd, reload, uidMap }) {
   const [adding, setAdding]   = useState(null); // project_id being added to
   const [newContent, setNewContent] = useState("");
-  const [newDue,     setNewDue]     = useState("");
+  const [newDue,     setNewDue]     = useState(() => isoDay(1)); // YYYY-MM-DD, tomorrow by default
   const [assignee,   setAssignee]   = useState("");
   const [hwPanel,    setHwPanel]    = useState(false);
 
@@ -1126,10 +1137,10 @@ function TasksTab({ tasks, projs, onComplete, onDelete, onAdd, reload, uidMap })
   const doAdd = async (projectId) => {
     if(!newContent.trim()) return;
     const body = { content:newContent, project_id:projectId };
-    if(newDue) body.due_string=newDue;
+    if(newDue) body.due_date=newDue;
     if(assignee) body.assignee_id=assignee;
     await onAdd(body);
-    setNewContent(""); setNewDue(""); setAdding(null);
+    setNewContent(""); setNewDue(isoDay(1)); setAdding(null);
   };
 
   return (
@@ -1158,7 +1169,7 @@ function TasksTab({ tasks, projs, onComplete, onDelete, onAdd, reload, uidMap })
                 </div>
                 {hwPanel && <HandwritingPanel onDone={text=>{setNewContent(text);setHwPanel(false);}} onCancel={()=>setHwPanel(false)}/>}
                 <div style={{display:"flex",gap:8}}>
-                  <input value={newDue} onChange={e=>setNewDue(e.target.value)} inputMode="text" placeholder="Due: tomorrow unless you type another" style={{flex:1,padding:"10px 14px",borderRadius:14,border:"1.5px solid #e2e8f0",fontSize:13,fontFamily:"inherit",outline:"none",background:"#fff",color:"#1e293b"}}/>
+                  <input type="date" value={newDue} min={isoDay(0)} onClick={openPicker} onChange={e=>setNewDue(e.target.value)} title="Due date" style={{flex:1,cursor:"pointer",padding:"10px 14px",borderRadius:14,border:"1.5px solid #e2e8f0",fontSize:13,fontFamily:"inherit",outline:"none",background:"#fff",color:"#1e293b"}}/>
                   <div style={{display:"flex",gap:6}}>
                     {[RABIA,CLARE].map(p=>(
                       <button key={p.name} onClick={()=>setAssignee(a=>a===p.name.toLowerCase()?"":p.name.toLowerCase())} style={{width:40,height:40,borderRadius:"50%",border:`3px solid ${assignee===p.name.toLowerCase()?p.color:"#e2e8f0"}`,background:assignee===p.name.toLowerCase()?p.color:"#fff",color:assignee===p.name.toLowerCase()?"#fff":p.color,fontWeight:800,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>{p.initial}</button>
