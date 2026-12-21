@@ -532,6 +532,17 @@ app.patch('/api/tasks/:id', async (req,res) => {
 app.get('/api/users', (req,res) => res.json(taskStore.users()));
 
 // Clicker training cards on the home page
+// ─── Wall-screen power (night dark mode) ─────────────────────────────────────
+const displayPower = require('./displayPower');
+app.get('/api/display', (req,res) => res.json(displayPower.status()));
+app.post('/api/display/:state(on|off)', async (req,res) => {
+  // Only the wall screen itself (localhost) may switch the display.
+  const ip = req.socket.remoteAddress || '';
+  if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(ip)) return res.status(403).json({ error:'wall screen only' });
+  if (req.params.state === 'off') await displayPower.setOff(); else await displayPower.setOn('app');
+  res.json(displayPower.status());
+});
+
 const catTraining = require('./catTraining');
 app.get('/api/cat-training', (req,res) => res.json(catTraining.current()));
 app.post('/api/cat-training/:id/steps/:n', (req,res) => {

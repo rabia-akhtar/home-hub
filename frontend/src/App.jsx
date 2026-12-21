@@ -3117,8 +3117,9 @@ const NAV = [
 ];
 
 // ─── NIGHT DARK SCREEN ───────────────────────────────────────────────────────
-// Wall screen only: midnight to 6am the screen goes black. A tap wakes it; it goes
-// dark again after 3 minutes without a touch. Motion does not wake it.
+// Wall screen only: midnight to 6am the display goes into standby (fully dark). A tap
+// wakes it at half brightness; it goes dark again after 3 minutes without a touch.
+// Motion does not wake it. The server also watches the touchscreen while it is off.
 const NIGHT_END_HOUR = 6;
 const NIGHT_AWAKE_MS = 3 * 60 * 1000;
 function useNightDark(lastTouch) {
@@ -3133,6 +3134,22 @@ function useNightDark(lastTouch) {
     const id = setInterval(check, 10_000);
     return () => clearInterval(id);
   }, []);
+  // Switch the real display with the dark state.
+  useEffect(() => {
+    if (!ON_KIOSK) return;
+    fetch(`${API}/display/${dark ? "off" : "on"}`, { method:"POST" }).catch(()=>{});
+  }, [dark]);
+  // If the server saw a tap while the display was off, wake up here too.
+  useEffect(() => {
+    if (!ON_KIOSK || !dark) return;
+    const id = setInterval(async () => {
+      try {
+        const d = await fetch(`${API}/display`).then(r => r.json());
+        if (d.wokeAt > lastTouch.current) { lastTouch.current = d.wokeAt; setDark(false); }
+      } catch {}
+    }, 1500);
+    return () => clearInterval(id);
+  }, [dark]);
   return [dark, setDark];
 }
 
@@ -3314,6 +3331,9 @@ function AppInner() {
       onMouseMove={resetIdle} onMouseDown={resetIdle} onTouchStart={resetIdle} onKeyDown={resetIdle}
       onPointerDown={()=>{ lastTouch.current = Date.now(); }}
     >
+      {ON_KIOSK && !nightDark && new Date().getHours() < NIGHT_END_HOUR && (
+        <div style={{position:"fixed",inset:0,zIndex:99990,background:"rgba(0,0,0,0.5)",pointerEvents:"none"}}/>
+      )}
       {nightDark && (
         <div onClick={wakeFromNight} onPointerDown={e=>e.stopPropagation()}
           style={{position:"fixed",inset:0,zIndex:100000,background:"#000",cursor:"none"}}>
