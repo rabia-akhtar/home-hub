@@ -3316,7 +3316,10 @@ function AppInner() {
     >
       {nightDark && (
         <div onClick={wakeFromNight} onPointerDown={e=>e.stopPropagation()}
-          style={{position:"fixed",inset:0,zIndex:100000,background:"#000",cursor:"none"}}/>
+          style={{position:"fixed",inset:0,zIndex:100000,background:"#000",cursor:"none"}}>
+          {/* The page scrollbar draws above everything, so hide it while dark */}
+          <style>{`html,body{overflow:hidden!important;background:#000!important} ::-webkit-scrollbar{display:none!important;width:0!important}`}</style>
+        </div>
       )}
       {screensaver && (XMAS
         ? <CozyScreensaver onDismiss={()=>{ setScreensaver(false); setTab("home"); resetIdle(); }}/>
