@@ -77,6 +77,8 @@ if (fs.existsSync(PIR_SCRIPT)) {
 
 const app  = express();
 const PORT = process.env.PORT || 3001;
+const powerLog = require('./powerLog');
+powerLog.start();
 app.use(cors());
 app.use(express.json());
 
@@ -553,6 +555,8 @@ app.post('/api/cat-training/:id/:action(done|undo)', (req,res) => {
   try { res.json(req.params.action === 'done' ? catTraining.complete(req.params.id) : catTraining.undo(req.params.id)); }
   catch(e) { res.status(500).json({error:e.message}); }
 });
+
+app.get('/api/power-log', (req,res) => res.json({ lines: powerLog.recent() }));
 
 // Home-network address of the hub, for the guest link in Settings (skips Tailscale's 100.x range).
 app.get('/api/lan-address', (req,res) => {
