@@ -809,7 +809,7 @@ app.post('/api/rewards/redeem', async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-// ─── Google Calendar OAuth + two-way sync ────────────────────────────────────
+// ─── Google Calendar OAuth, read + delete ────────────────────────────────────
 const G_CLIENT_ID     = process.env.GOOGLE_CLIENT_ID;
 const G_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
 const G_REDIRECT      = `http://localhost:${PORT}/api/auth/google/callback`;
@@ -888,35 +888,6 @@ app.get('/api/calendar', async (req,res)=>{
     if(e.message==='NOT_AUTHED') return res.status(401).json({error:'NOT_AUTHED'});
     res.status(500).json({error:e.message});
   }
-});
-
-// POST /api/calendar — create event (two-way write)
-app.post('/api/calendar', async (req,res)=>{
-  try {
-    const token=await getGoogleToken();
-    // who: 'rabia' | 'clare'; date: YYYY-MM-DD; startTime/endTime: HH:MM (optional)
-    const {who, summary, date, startTime, endTime} = req.body;
-    const calendarId = who==='clare' ? process.env.GOOGLE_CALENDAR_ID_CLARE : process.env.GOOGLE_CALENDAR_ID_RABIA;
-    if(!calendarId) return res.status(400).json({error:`No calendar is set up for ${who}`});
-    if(!summary || !/^\d{4}-\d{2}-\d{2}$/.test(date||'')) return res.status(400).json({error:'A title and date are needed'});
-    const pad=n=>String(n).padStart(2,'0');
-    const nextDay=d=>{ const x=new Date(`${d}T12:00:00`); x.setDate(x.getDate()+1); return `${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`; };
-    let start, end;
-    if(!startTime){ start={date}; end={date:nextDay(date)}; } // all-day: Google's end date is exclusive
-    else {
-      let e=endTime;
-      if(!e || e<=startTime){ const [h,m]=startTime.split(':').map(Number); e=`${pad(Math.min(h+1,23))}:${pad(h>=23?59:m)}`; } // default 1 hour
-      start={dateTime:`${date}T${startTime}:00`, timeZone:'America/New_York'};
-      end={dateTime:`${date}T${e}:00`, timeZone:'America/New_York'};
-    }
-    const r=await fetch(
-      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`,
-      {method:'POST', headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify({summary,start,end})}
-    );
-    const event=await r.json();
-    if(!r.ok) return res.status(r.status).json({error: r.status===404 ? `${who==='clare'?"Clare's":"Rabia's"} calendar isn't shared with the hub's Google account` : (event.error?.message||'Google Calendar refused the event')});
-    res.json(event);
-  } catch(e){ res.status(500).json({error:e.message}); }
 });
 
 // DELETE /api/calendar/:calendarId/:eventId

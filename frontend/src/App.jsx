@@ -1386,10 +1386,6 @@ function TaskRow({ task, projColor, onComplete, onDelete, uidMap }) {
 
 // ─── CALENDAR TAB ─────────────────────────────────────────────────────────────
 function CalendarTab({ evts, authOk, calErrors=[], reload }) {
-  const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm]       = useState({ title:"", date:"", startTime:"", endTime:"", who:"rabia" });
-  const [saving, setSaving]   = useState(false);
-
   const today = new Date(); today.setHours(0,0,0,0);
   const days  = Array.from({length:7},(_,i)=>{ const d=new Date(today); d.setDate(today.getDate()+i); return d; });
   const DAY   = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -1404,21 +1400,6 @@ function CalendarTab({ evts, authOk, calErrors=[], reload }) {
     const s=new Date(e.start); s.setHours(0,0,0,0); return s.getTime()===day.getTime();
   });
   const isToday = d=>{ const n=new Date(); n.setHours(0,0,0,0); return d.getTime()===n.getTime(); };
-
-  const addEvent = async () => {
-    if(!form.title||!form.date) return;
-    setSaving(true);
-    // The server picks the person's calendar and fills in a missing end time
-    const body = { who: form.who, summary: form.title, date: form.date, startTime: form.startTime, endTime: form.endTime };
-    try {
-      const r = await fetch(`${API}/calendar`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-      const d = await r.json().catch(()=>({}));
-      if(!r.ok) { window.alert(`Couldn't add the event: ${d.error||r.status}`); return; }
-      setForm({title:"",date:"",startTime:"",endTime:"",who:"rabia"});
-      setShowAdd(false); reload.cal();
-    } catch { window.alert("Couldn't reach the hub to add the event."); }
-    finally { setSaving(false); }
-  };
 
   const deleteEvent = async (e) => {
     if(!window.confirm(`Delete "${e.title}"?`)) return;
@@ -1439,35 +1420,6 @@ function CalendarTab({ evts, authOk, calErrors=[], reload }) {
       {calErrors.length>0 && (
         <div style={{...CARD,padding:"14px 18px",background:"#fffbeb",border:"1.5px solid #fde68a",fontSize:14,fontWeight:600,color:"#92400e",display:"flex",flexDirection:"column",gap:4}}>
           {calErrors.map(m=><div key={m}>⚠ {m}</div>)}
-        </div>
-      )}
-
-      {/* Add event button */}
-      <button onClick={()=>setShowAdd(v=>!v)} style={{padding:"16px",borderRadius:20,border:"2px dashed #e2e8f0",background:"transparent",color:"#64748b",fontSize:15,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>
-        {showAdd?"✕ Cancel":"+ Add event"}
-      </button>
-
-      {/* Add event form */}
-      {showAdd && (
-        <div style={{...CARD,padding:"20px"}}>
-          <div style={{display:"flex",flexDirection:"column",gap:12}}>
-            <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} inputMode="text" placeholder="Event title" style={{padding:"14px 18px",borderRadius:16,border:"1.5px solid #e2e8f0",fontSize:15,fontFamily:"inherit",outline:"none",color:"#1e293b"}}/>
-            <input type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))} style={{padding:"14px 18px",borderRadius:16,border:"1.5px solid #e2e8f0",fontSize:15,fontFamily:"inherit",outline:"none",color:"#1e293b"}}/>
-            <div style={{display:"flex",gap:10}}>
-              <input type="time" value={form.startTime} onChange={e=>setForm(f=>({...f,startTime:e.target.value}))} style={{flex:1,padding:"12px 14px",borderRadius:14,border:"1.5px solid #e2e8f0",fontSize:14,fontFamily:"inherit",outline:"none",color:"#1e293b"}}/>
-              <input type="time" value={form.endTime}   onChange={e=>setForm(f=>({...f,endTime:e.target.value}))}   style={{flex:1,padding:"12px 14px",borderRadius:14,border:"1.5px solid #e2e8f0",fontSize:14,fontFamily:"inherit",outline:"none",color:"#1e293b"}}/>
-            </div>
-            <div style={{display:"flex",gap:10}}>
-              {[RABIA,CLARE].map(p=>(
-                <button key={p.name} onClick={()=>setForm(f=>({...f,who:p.name.toLowerCase()}))} style={{flex:1,padding:"12px",borderRadius:14,border:`2px solid ${form.who===p.name.toLowerCase()?p.color:"#e2e8f0"}`,background:form.who===p.name.toLowerCase()?p.color+"15":"#fff",color:form.who===p.name.toLowerCase()?p.color:"#64748b",fontWeight:700,fontSize:14,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-                  <Av person={p} size={28}/>{p.name}
-                </button>
-              ))}
-            </div>
-            <button onClick={addEvent} disabled={saving} style={{padding:"14px",borderRadius:16,border:"none",background:BTN_GRAD,color:"#fff",fontWeight:700,fontSize:15,cursor:"pointer",fontFamily:"inherit"}}>
-              {saving?"Saving…":"Save event"}
-            </button>
-          </div>
         </div>
       )}
 
