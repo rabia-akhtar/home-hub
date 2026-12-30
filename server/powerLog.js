@@ -48,13 +48,14 @@ function start() {
 
 // The system log is lost on reboot, so keep the last 10 minutes of it when the Pi shuts down.
 // The full copy goes to server/shutdown-<date>.log; lines naming the likely trigger go into power.log.
-const CLUES = /power key|power ?off|poweroff|shutdown|reboot|halt|logind|pwrkey|cec/i;
+const CLUES = /power key|powering|power off|poweroff|shutdown|halt|pwrkey|pishutdown|cec|button/i;
+const NOISE = /New session|Watching system buttons|Removed session|shutdown-.*\.log/;
 function saveJournal() {
   try {
     const text = execSync('journalctl -b --since "-10min" --no-pager -o short-iso', { timeout: 6000, maxBuffer: 8 << 20 }).toString();
     const file = path.join(__dirname, `shutdown-${new Date().toISOString().slice(0, 16).replace(/:/g, '')}.log`);
     fs.writeFileSync(file, text);
-    const clues = text.split('\n').filter(l => CLUES.test(l)).slice(0, 15);
+    const clues = text.split('\n').filter(l => CLUES.test(l) && !NOISE.test(l)).slice(0, 15);
     append(`  system log saved to ${path.basename(file)}; first clues:`);
     clues.forEach(l => append(`    ${l.slice(0, 220)}`));
   } catch (e) {
