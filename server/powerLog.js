@@ -41,12 +41,29 @@ function start() {
     const why = state === 'stopping' ? 'the Pi was shut down or rebooted' : `hub service restarted (system ${state})`;
     beat({ stop: `${why} at ${stamp()}` });
     append(`stopping: ${why}`);
+    if (state === 'stopping') saveJournal();
     process.exit(0);
   });
+}
+
+// The system log is lost on reboot, so keep the last 10 minutes of it when the Pi shuts down.
+// The full copy goes to server/shutdown-<date>.log; lines naming the likely trigger go into power.log.
+const CLUES = /power key|power ?off|poweroff|shutdown|reboot|halt|logind|pwrkey|cec/i;
+function saveJournal() {
+  try {
+    const text = execSync('journalctl -b --since "-10min" --no-pager -o short-iso', { timeout: 6000, maxBuffer: 8 << 20 }).toString();
+    const file = path.join(__dirname, `shutdown-${new Date().toISOString().slice(0, 16).replace(/:/g, '')}.log`);
+    fs.writeFileSync(file, text);
+    const clues = text.split('\n').filter(l => CLUES.test(l)).slice(0, 15);
+    append(`  system log saved to ${path.basename(file)}; first clues:`);
+    clues.forEach(l => append(`    ${l.slice(0, 220)}`));
+  } catch (e) {
+    append(`  could not save the system log: ${e.message.split('\n')[0]}`);
+  }
 }
 
 function recent(n = 20) {
   try { return fs.readFileSync(LOG, 'utf8').trim().split('\n').slice(-n); } catch { return []; }
 }
 
-module.exports = { start, recent };
+module.exports = { start, recent, saveJournal };
