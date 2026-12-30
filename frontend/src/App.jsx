@@ -154,6 +154,7 @@ function useHub() {
   const [projs, setProjs] = useState([]);
   const [evts,  setEvts]  = useState([]);
   const [authOk,setAuthOk]= useState(null);
+  const [calErrors,setCalErrors]= useState([]);
   const [users, setUsers] = useState([]);
 
   const loadWx   = useCallback(()=>fetch(`${API}/weather`).then(r=>r.json()).then(d=>{if(d&&typeof d==='object'&&!d.error)setWx(d);}).catch(()=>{}), []);
@@ -167,6 +168,7 @@ function useHub() {
       if(r.status===401){setAuthOk(false);return;}
       const d=await r.json();
       setEvts(Array.isArray(d)?d:[]); setAuthOk(true);
+      try { setCalErrors(JSON.parse(decodeURIComponent(r.headers.get('X-Calendar-Errors')||'%5B%5D'))); } catch { setCalErrors([]); }
     } catch{setAuthOk(false);}
   },[]);
 
@@ -180,7 +182,7 @@ function useHub() {
     return()=>{clearInterval(t1);clearInterval(t2);clearInterval(t3);clearInterval(t4);clearInterval(t7);};
   },[]);
 
-  return { wx,sun,tasks,setTasks,projs,evts,setEvts,authOk,users, reload:{wx:loadWx,sun:loadSun,tasks:loadTasks,cal:loadCal,projs:loadProjs} };
+  return { wx,sun,tasks,setTasks,projs,evts,setEvts,authOk,calErrors,users, reload:{wx:loadWx,sun:loadSun,tasks:loadTasks,cal:loadCal,projs:loadProjs} };
 }
 
 // ─── Shared UI ────────────────────────────────────────────────────────────────
@@ -1343,7 +1345,7 @@ function TaskRow({ task, projColor, onComplete, onDelete, uidMap }) {
 }
 
 // ─── CALENDAR TAB ─────────────────────────────────────────────────────────────
-function CalendarTab({ evts, authOk, reload }) {
+function CalendarTab({ evts, authOk, calErrors=[], reload }) {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm]       = useState({ title:"", date:"", startTime:"", endTime:"", who:"rabia" });
   const [saving, setSaving]   = useState(false);
@@ -1366,20 +1368,16 @@ function CalendarTab({ evts, authOk, reload }) {
   const addEvent = async () => {
     if(!form.title||!form.date) return;
     setSaving(true);
-    const calId = form.who==="rabia" ? process.env.REACT_APP_CAL_RABIA||"" : process.env.REACT_APP_CAL_CLARE||"";
-    // We use a simple approach: post to server with calendarId from env
-    const person = form.who==="rabia"?RABIA:CLARE;
-    const calendarId = form.who==="rabia"?(window._CAL_RABIA||""):( window._CAL_CLARE||"");
-    const body = {
-      calendarId: calendarId||form.who+"@gmail.com",
-      summary: form.title,
-      start: form.startTime ? `${form.date}T${form.startTime}:00` : form.date,
-      end:   form.endTime   ? `${form.date}T${form.endTime}:00`   : form.date,
-      allDay: !form.startTime,
-    };
-    await fetch(`${API}/calendar`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    setForm({title:"",date:"",startTime:"",endTime:"",who:"rabia"});
-    setShowAdd(false); setSaving(false); reload.cal();
+    // The server picks the person's calendar and fills in a missing end time
+    const body = { who: form.who, summary: form.title, date: form.date, startTime: form.startTime, endTime: form.endTime };
+    try {
+      const r = await fetch(`${API}/calendar`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok) { window.alert(`Couldn't add the event: ${d.error||r.status}`); return; }
+      setForm({title:"",date:"",startTime:"",endTime:"",who:"rabia"});
+      setShowAdd(false); reload.cal();
+    } catch { window.alert("Couldn't reach the hub to add the event."); }
+    finally { setSaving(false); }
   };
 
   const deleteEvent = async (e) => {
@@ -1395,6 +1393,12 @@ function CalendarTab({ evts, authOk, reload }) {
         <div style={{...CARD,padding:"18px 22px",display:"flex",justifyContent:"space-between",alignItems:"center",background:"#fffbeb",border:"1.5px solid #fde68a"}}>
           <div style={{fontSize:14,fontWeight:600,color:"#92400e"}}>Connect Google Calendar to see events</div>
           <a href="/api/auth/google" target="_blank" rel="noreferrer" style={{padding:"10px 18px",background:"#f59e0b",color:"#fff",borderRadius:14,fontWeight:700,fontSize:14,textDecoration:"none"}}>Connect →</a>
+        </div>
+      )}
+
+      {calErrors.length>0 && (
+        <div style={{...CARD,padding:"14px 18px",background:"#fffbeb",border:"1.5px solid #fde68a",fontSize:14,fontWeight:600,color:"#92400e",display:"flex",flexDirection:"column",gap:4}}>
+          {calErrors.map(m=><div key={m}>⚠ {m}</div>)}
         </div>
       )}
 
@@ -3527,7 +3531,7 @@ function AppInner() {
           {tab==="weather"   && <WeatherTab wx={hub.wx} sun={hub.sun}/>}
           {tab==="groceries" && <GroceriesTab tasks={visibleTasks} projs={hub.projs} onComplete={handleCompleteTask} onDelete={handleDeleteTask} onAdd={handleAddTask}/>}
           {tab==="tasks"     && <TasksTab tasks={visibleTasks} projs={hub.projs} onComplete={handleCompleteTask} onDelete={handleDeleteTask} onAdd={handleAddTask} reload={hub.reload} uidMap={uidMap}/>}
-          {tab==="calendar"  && <CalendarTab evts={hub.evts} authOk={hub.authOk} reload={hub.reload}/>}
+          {tab==="calendar"  && <CalendarTab evts={hub.evts} authOk={hub.authOk} calErrors={hub.calErrors} reload={hub.reload}/>}
           {tab==="lights"    && <LightsTab/>}
           {tab==="budget"    && <BudgetTab/>}
           {tab==="findmy"    && <FindMyTab/>}

@@ -865,18 +865,24 @@ app.get('/api/calendar', async (req,res)=>{
       {id:process.env.GOOGLE_CALENDAR_ID_CLARE, color:'#f472b6', name:'Clare'},
     ].filter(c=>c.id&&c.id!=='PLACEHOLDER');
     const now=new Date(), end=new Date(now); end.setDate(now.getDate()+7);
+    const calErrors=[];
     const events=await Promise.all(calIds.map(async cal=>{
       const data=await fetch(
         `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events?`+
         new URLSearchParams({timeMin:now.toISOString(),timeMax:end.toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'50'}),
         {headers:{Authorization:`Bearer ${token}`}}
       ).then(r=>r.json());
+      if(data.error){
+        calErrors.push(`${cal.name}: ${data.error.code===404 ? "calendar not found or not shared with the hub's Google account" : data.error.message}`);
+        return [];
+      }
       return (data.items||[]).map(e=>({
         id:e.id, title:e.summary||'(No title)',
         start:e.start?.dateTime||e.start?.date, end:e.end?.dateTime||e.end?.date,
         allDay:!e.start?.dateTime, color:cal.color, calendar:cal.name, calendarId:cal.id,
       }));
     }));
+    if(calErrors.length) res.set('X-Calendar-Errors', encodeURIComponent(JSON.stringify(calErrors)));
     res.json(events.flat());
   } catch(e){
     if(e.message==='NOT_AUTHED') return res.status(401).json({error:'NOT_AUTHED'});
@@ -888,16 +894,27 @@ app.get('/api/calendar', async (req,res)=>{
 app.post('/api/calendar', async (req,res)=>{
   try {
     const token=await getGoogleToken();
-    const {calendarId, summary, start, end, allDay} = req.body;
-    const body = {
-      summary,
-      start: allDay ? {date:start} : {dateTime:start, timeZone:'America/New_York'},
-      end:   allDay ? {date:end}   : {dateTime:end,   timeZone:'America/New_York'},
-    };
-    const event=await fetch(
+    // who: 'rabia' | 'clare'; date: YYYY-MM-DD; startTime/endTime: HH:MM (optional)
+    const {who, summary, date, startTime, endTime} = req.body;
+    const calendarId = who==='clare' ? process.env.GOOGLE_CALENDAR_ID_CLARE : process.env.GOOGLE_CALENDAR_ID_RABIA;
+    if(!calendarId) return res.status(400).json({error:`No calendar is set up for ${who}`});
+    if(!summary || !/^\d{4}-\d{2}-\d{2}$/.test(date||'')) return res.status(400).json({error:'A title and date are needed'});
+    const pad=n=>String(n).padStart(2,'0');
+    const nextDay=d=>{ const x=new Date(`${d}T12:00:00`); x.setDate(x.getDate()+1); return `${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`; };
+    let start, end;
+    if(!startTime){ start={date}; end={date:nextDay(date)}; } // all-day: Google's end date is exclusive
+    else {
+      let e=endTime;
+      if(!e || e<=startTime){ const [h,m]=startTime.split(':').map(Number); e=`${pad(Math.min(h+1,23))}:${pad(h>=23?59:m)}`; } // default 1 hour
+      start={dateTime:`${date}T${startTime}:00`, timeZone:'America/New_York'};
+      end={dateTime:`${date}T${e}:00`, timeZone:'America/New_York'};
+    }
+    const r=await fetch(
       `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`,
-      {method:'POST', headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(body)}
-    ).then(r=>r.json());
+      {method:'POST', headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify({summary,start,end})}
+    );
+    const event=await r.json();
+    if(!r.ok) return res.status(r.status).json({error: r.status===404 ? `${who==='clare'?"Clare's":"Rabia's"} calendar isn't shared with the hub's Google account` : (event.error?.message||'Google Calendar refused the event')});
     res.json(event);
   } catch(e){ res.status(500).json({error:e.message}); }
 });
