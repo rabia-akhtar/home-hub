@@ -607,7 +607,7 @@ function HomeLights() {
 }
 
 // ─── HOME PING ROW ────────────────────────────────────────────────────────────
-function HomePing() {
+function HomePing({ extra }) {
   const PEOPLE = [
     { who:'rabia', person:RABIA },
     { who:'clare', person:CLARE },
@@ -653,6 +653,7 @@ function HomePing() {
           </button>
         );
       })}
+      {extra}
     </div>
   );
 }
@@ -1186,10 +1187,11 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
 
   const fabRow = (
     <button onClick={()=>setQuickAdd(true)}
-      style={{display:"flex",alignItems:"center",justifyContent:"center",gap:10,padding:"18px 16px",borderRadius:18,border:"none",
-        background:XMAS?HOLLY.gold:ACCENT,color:XMAS?HOLLY.ink:"#fff",fontWeight:800,fontSize:18,cursor:"pointer",fontFamily:"inherit",minHeight:64,marginTop:4,
+      aria-label="Add a task or grocery"
+      style={{flex:"none",display:"flex",alignItems:"center",justifyContent:"center",gap:6,padding:"0 16px",borderRadius:16,border:"none",
+        background:XMAS?HOLLY.gold:ACCENT,color:XMAS?HOLLY.ink:"#fff",fontWeight:800,fontSize:15,cursor:"pointer",fontFamily:"inherit",
         boxShadow:XMAS?"0 4px 14px rgba(203,160,82,0.35)":"0 4px 14px rgba(0,0,0,0.12)"}}>
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/></svg>
       Add
     </button>
   );
@@ -1198,8 +1200,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
     <>
       <div style={{display:"flex",flexDirection:"column",gap:16}}>
         <HomeLights/>
-        <HomePing/>
-        {fabRow}
+        <HomePing extra={fabRow}/>
         {makeCol(RABIA, rabiaEvts, rabiaTasks, rabiaPersonalTasks, false, overdueRabia)}
         {makeCol(CLARE, clareEvts, clareTasks, [], false, overdueClare)}
         {hasFamilyContent && familyCol}
@@ -1215,8 +1216,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
     <>
       <div style={{display:"flex",flexDirection:"column",gap:16}}>
         <HomeLights/>
-        <HomePing/>
-        {fabRow}
+        <HomePing extra={fabRow}/>
         {makeCol(RABIA, rabiaEvts, rabiaTasks, rabiaPersonalTasks, false, overdueRabia)}
         {makeCol(CLARE, clareEvts, clareTasks, [], false, overdueClare)}
         {hasFamilyContent && familyCol}
@@ -3432,7 +3432,7 @@ function AppInner() {
 
   return (
     <div
-      style={{ height:"100vh", display:"flex", flexDirection:"column", background:APP_BG, fontFamily:"'DM Sans','Inter','Ubuntu','Noto Sans',system-ui,sans-serif", overflow:"hidden" }}
+      style={{ height:"100%", display:"flex", flexDirection:"column", background:APP_BG, fontFamily:"'DM Sans','Inter','Ubuntu','Noto Sans',system-ui,sans-serif", overflow:"hidden" }}
       onMouseMove={resetIdle} onMouseDown={resetIdle} onTouchStart={resetIdle} onKeyDown={resetIdle}
       onPointerDown={()=>{ lastTouch.current = Date.now(); }}
     >
@@ -3452,7 +3452,7 @@ function AppInner() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,600;0,9..40,800;1,9..40,400&family=Inter:wght@400;500;600;700;800&display=swap');
         * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
-        html, body { touch-action:none; -webkit-user-select:none; user-select:none; }
+        html, body { touch-action:none; -webkit-user-select:none; user-select:none; overflow:hidden; }
         input, textarea { user-select:text !important; -webkit-user-select:text !important; touch-action:auto !important; }
         body { background:${APP_BG}; overscroll-behavior:none; }
         * { -webkit-tap-highlight-color: transparent; }
