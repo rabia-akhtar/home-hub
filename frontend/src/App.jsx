@@ -569,8 +569,8 @@ function HomeLights() {
         const on = state[key];
         if (tree) return (
           <button key={key} onClick={() => toggle(key, ids)} title="Christmas tree"
-            style={{ flex:'0 0 auto', minWidth:110, display:'flex', alignItems:'center', justifyContent:'center', gap:8,
-              padding:'14px 16px', borderRadius:16, cursor:'pointer', fontFamily:'inherit', fontSize:14, fontWeight:700, transition:'all 0.15s',
+            style={{ flex:'1 1 0', minWidth:0, minHeight:54, display:'flex', alignItems:'center', justifyContent:'center', gap:8,
+              padding:'10px 10px', borderRadius:16, cursor:'pointer', fontFamily:'inherit', fontSize:14, fontWeight:700, transition:'all 0.15s',
               background: on ? HOLLY.pine : (XMAS ? HOLLY.ink : '#fff'),
               border: `2px solid ${on ? HOLLY.gold : (XMAS ? HOLLY.gold : '#e2e8f0')}`,
               boxShadow: on ? '0 0 0 3px rgba(203,160,82,0.35), 0 4px 16px rgba(19,61,48,0.45)' : '0 2px 6px rgba(0,0,0,0.07)',
@@ -586,8 +586,8 @@ function HomeLights() {
         );
         return (
           <button key={key} onClick={() => toggle(key, ids)}
-            style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'center', gap:8,
-              padding:'14px 10px', borderRadius:16, cursor:'pointer', fontFamily:'inherit',
+            style={{ flex:'1 1 0', minWidth:0, minHeight:54, display:'flex', alignItems:'center', justifyContent:'center', gap:8,
+              padding:'10px 10px', borderRadius:16, cursor:'pointer', fontFamily:'inherit',
               fontSize:14, fontWeight:700, transition:'all 0.15s',
               background: XMAS ? (on ? HOLLY.gold : HOLLY.ink) : (on ? 'linear-gradient(145deg,#fef08a,#fbbf24)' : '#fff'),
               border: XMAS ? `2px solid ${HOLLY.gold}` : (on ? '2px solid #f59e0b' : '2px solid #e2e8f0'),
@@ -637,8 +637,8 @@ function HomePing({ extra }) {
         const err     = st === 'error';
         return (
           <button key={who} onClick={() => !sending && ping(who)} disabled={sending}
-            style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'center', gap:8,
-              padding:'14px 10px', borderRadius:16, cursor: sending ? 'wait' : 'pointer',
+            style={{ flex:'1 1 0', minWidth:0, minHeight:54, display:'flex', alignItems:'center', justifyContent:'center', gap:8,
+              padding:'10px 10px', borderRadius:16, cursor: sending ? 'wait' : 'pointer',
               fontFamily:'inherit', fontSize:14, fontWeight:700, transition:'all 0.15s',
               background: sent ? '#16a34a' : err ? '#ef4444' : person.color,
               border: `2px solid ${sent ? '#15803d' : err ? '#dc2626' : person.color}`,
@@ -1188,8 +1188,9 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
   const fabRow = (
     <button onClick={()=>setQuickAdd(true)}
       aria-label="Add a task or grocery"
-      style={{flex:"none",display:"flex",alignItems:"center",justifyContent:"center",gap:6,padding:"0 16px",borderRadius:16,border:"none",
-        background:XMAS?HOLLY.gold:ACCENT,color:XMAS?HOLLY.ink:"#fff",fontWeight:800,fontSize:15,cursor:"pointer",fontFamily:"inherit",
+      style={{flex:"1 1 0",minWidth:0,minHeight:54,display:"flex",alignItems:"center",justifyContent:"center",gap:8,padding:"10px 10px",borderRadius:16,
+        border:`2px solid ${XMAS?HOLLY.gold:ACCENT}`,
+        background:XMAS?HOLLY.gold:ACCENT,color:XMAS?HOLLY.ink:"#fff",fontWeight:700,fontSize:14,cursor:"pointer",fontFamily:"inherit",
         boxShadow:XMAS?"0 4px 14px rgba(203,160,82,0.35)":"0 4px 14px rgba(0,0,0,0.12)"}}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/></svg>
       Add
