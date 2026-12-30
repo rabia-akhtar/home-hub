@@ -664,7 +664,7 @@ function HomePing({ extra }) {
 // ─── CAT ENRICHMENT IDEA ─────────────────────────────────────────────────────
 // One DIY idea at a time, shared by every device. Checking it off brings the next.
 const ON_KIOSK = window.location.hostname === "localhost";
-function HomeCatIdea() {
+function HomeCatIdea({ bare = false } = {}) {
   const [data, setData] = useState(null);
   const [last, setLast] = useState(null); // idea just checked off, for Undo
   const [busy, setBusy] = useState(false);
@@ -699,7 +699,8 @@ function HomeCatIdea() {
   if (!data?.idea) return null;
   const { idea, tried, total } = data;
   return (
-    <div style={{...CARD,overflow:"hidden"}}>
+    <div style={bare ? {} : {...CARD,overflow:"hidden"}}>
+      {bare ? <div style={{padding:"12px 18px 0",fontSize:13,color:"#64748b"}}>{tried} of {total} ideas tried</div> : (
       <div style={{background:`${ACCENT2}12`,padding:"14px 16px",display:"flex",alignItems:"center",gap:12}}>
         <div style={{width:48,height:48,borderRadius:"50%",background:ACCENT2,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
           <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><ellipse cx="5.5" cy="11" rx="2" ry="2.6"/><ellipse cx="9.5" cy="6.5" rx="2" ry="2.8"/><ellipse cx="14.5" cy="6.5" rx="2" ry="2.8"/><ellipse cx="18.5" cy="11" rx="2" ry="2.6"/><path d="M12 11.5c-3 0-5.5 3-5.5 5.5 0 1.8 1.3 2.8 2.8 2.8 1 0 1.7-.5 2.7-.5s1.7.5 2.7.5c1.5 0 2.8-1 2.8-2.8 0-2.5-2.5-5.5-5.5-5.5z"/></svg>
@@ -708,7 +709,7 @@ function HomeCatIdea() {
           <div style={{fontSize:17,fontWeight:800,color:"#1e293b"}}>For the cats</div>
           <div style={{fontSize:12,color:"#64748b",marginTop:2}}>{tried} of {total} ideas tried</div>
         </div>
-      </div>
+      </div>)}
       {idea.photo && noPhoto!==idea.id && (
         <img key={idea.id} src={`${API}/cat-photos/${idea.id}.jpg`} alt={`How ${idea.title} looks`} onError={()=>setNoPhoto(idea.id)}
           style={{display:"block",width:"100%",aspectRatio:"2 / 1",objectFit:"cover",objectPosition:"50% 70%"}}/>
@@ -743,10 +744,49 @@ function HomeCatIdea() {
   );
 }
 
+// ─── CATS CARD ───────────────────────────────────────────────────────────────
+// Enrichment idea and each clicker-training plan as tabs on one card, so the
+// home page doesn't need a long scroll. Both stay mounted so switching is instant.
+function HomeCats() {
+  const [tab, setTab] = useState(() => localStorage.getItem("catTab") || "ideas");
+  const [plans, setPlans] = useState([]);
+  useEffect(() => { localStorage.setItem("catTab", tab); }, [tab]);
+  const planIdx = tab.startsWith("plan") ? Math.min(+tab.slice(4) || 0, Math.max(plans.length - 1, 0)) : null;
+  const onTab = planIdx === null ? "ideas" : `plan${planIdx}`;
+  const label = p => p.title.replace(/\s*training$/i, "");
+  const tabs = [{ id:"ideas", text:"Ideas" }, ...plans.map((p,i) => ({ id:`plan${i}`, text:label(p) }))];
+  return (
+    <div style={{...CARD,overflow:"hidden"}}>
+      <div style={{background:`${ACCENT2}12`,padding:"14px 16px 12px"}}>
+        <div style={{display:"flex",alignItems:"center",gap:12}}>
+          <div style={{width:44,height:44,borderRadius:"50%",background:ACCENT2,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><ellipse cx="5.5" cy="11" rx="2" ry="2.6"/><ellipse cx="9.5" cy="6.5" rx="2" ry="2.8"/><ellipse cx="14.5" cy="6.5" rx="2" ry="2.8"/><ellipse cx="18.5" cy="11" rx="2" ry="2.6"/><path d="M12 11.5c-3 0-5.5 3-5.5 5.5 0 1.8 1.3 2.8 2.8 2.8 1 0 1.7-.5 2.7-.5s1.7.5 2.7.5c1.5 0 2.8-1 2.8-2.8 0-2.5-2.5-5.5-5.5-5.5z"/></svg>
+          </div>
+          <div style={{fontSize:17,fontWeight:800,color:"#1e293b"}}>For the cats</div>
+        </div>
+        <div role="tablist" aria-label="Cat cards" style={{display:"flex",gap:8,marginTop:12,overflowX:"auto"}}>
+          {tabs.map(t => {
+            const on = t.id === onTab;
+            return (
+              <button key={t.id} role="tab" aria-selected={on} onClick={() => setTab(t.id)}
+                style={{flex:"1 0 auto",minHeight:44,padding:"0 14px",borderRadius:99,fontFamily:"inherit",fontSize:14,fontWeight:700,cursor:"pointer",whiteSpace:"nowrap",
+                  border:`1.5px solid ${on ? ACCENT2 : ACCENT2+"40"}`,background:on ? ACCENT2 : "transparent",color:on ? "#fff" : ACCENT2}}>
+                {t.text}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div style={{display: onTab === "ideas" ? "block" : "none"}}><HomeCatIdea bare/></div>
+      <div style={{display: onTab === "ideas" ? "none" : "block"}}><HomeCatTraining bare only={planIdx ?? 0} onCards={setPlans}/></div>
+    </div>
+  );
+}
+
 // ─── CLICKER TRAINING ────────────────────────────────────────────────────────
 // Two training plans at a time. Steps tick off as you go (the current one shows
 // its instructions); a plan stays until it is marked trained.
-function HomeCatTraining() {
+function HomeCatTraining({ bare = false, only = null, onCards } = {}) {
   const [cards, setCards] = useState([]);
   const [last,  setLast]  = useState(null); // { plan, slot } just finished, for Undo
   const [busy,  setBusy]  = useState(false);
@@ -764,6 +804,7 @@ function HomeCatTraining() {
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
   useEffect(() => { if (!last) return; const t = setTimeout(() => setLast(null), 15000); return () => clearTimeout(t); }, [last]);
+  useEffect(() => { if (onCards) onCards(cards); }, [cards, onCards]);
 
   const post = async (slot, url, body, after) => {
     if (busyRef.current) return;
@@ -787,9 +828,10 @@ function HomeCatTraining() {
     <div style={{display:"flex",flexDirection:"column",gap:16}}>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))",gap:16}}>
         {cards.map((c,slot) => {
+          if (only !== null && slot !== only) return null;
           const now = c.steps.findIndex((_,i) => !c.checked.includes(i));
           return (
-            <div key={c.id} style={{...CARD,overflow:"hidden",display:"flex",flexDirection:"column"}}>
+            <div key={c.id} style={bare ? {display:"flex",flexDirection:"column"} : {...CARD,overflow:"hidden",display:"flex",flexDirection:"column"}}>
               <div style={{background:`${ACCENT3}14`,padding:"14px 18px"}}>
                 <div style={{fontSize:12,fontWeight:700,color:ACCENT3}}>Clicker training · {c.checked.length} of {c.steps.length} steps</div>
                 <div style={{fontSize:18,fontWeight:800,color:"#1e293b",marginTop:2}}>{c.title}</div>
@@ -1208,8 +1250,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
         {makeCol(CLARE, clareEvts, clareTasks, [], false, overdueClare)}
         {hasFamilyContent && familyCol}
         {grocCard}
-        <HomeCatIdea/>
-        <HomeCatTraining/>
+        <HomeCats/>
       </div>
       {quickAddModal}
     </>
@@ -1224,8 +1265,7 @@ function HomeTab({ evts, tasks, projs, wx, authOk, onCompleteTask, onDeleteTask,
         {makeCol(CLARE, clareEvts, clareTasks, [], false, overdueClare)}
         {hasFamilyContent && familyCol}
         {grocCard}
-        <HomeCatIdea/>
-        <HomeCatTraining/>
+        <HomeCats/>
       </div>
       {quickAddModal}
     </>
