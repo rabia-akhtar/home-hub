@@ -1724,8 +1724,28 @@ const GROUP_META = [
   { id: 'kitchen',     label: 'Kitchen'     },
 ];
 
-function DeviceRow({ d, busy, onToggle }) {
+// Brightness for smart bulbs (plugs report brightness null and get no slider).
+// Sends once the finger lifts, so dragging doesn't flood the bulb with commands.
+function BrightnessSlider({ d, onSet }) {
+  const [val, setVal] = useState(d.brightness);
+  const dragging = useRef(false);
+  useEffect(() => { if (!dragging.current) setVal(d.brightness); }, [d.brightness]);
+  const commit = () => { dragging.current = false; if (val !== d.brightness) onSet(val); };
   return (
+    <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 16px 4px 66px" }}>
+      <input type="range" min="1" max="100" value={val ?? 100} aria-label={`${d.label} brightness`}
+        disabled={d.unreachable}
+        onPointerDown={() => { dragging.current = true; }}
+        onChange={e => setVal(Number(e.target.value))}
+        onPointerUp={commit} onKeyUp={commit}
+        style={{ flex:1, accentColor:"#f59e0b", height:28, touchAction:"none" }}/>
+      <span style={{ width:40, textAlign:"right", fontSize:12, fontWeight:700, color:"#b45309" }}>{val ?? "–"}%</span>
+    </div>
+  );
+}
+
+function DeviceRow({ d, busy, onToggle, onBrightness }) {
+  const row = (
     <div style={{ display:"flex", alignItems:"center", gap:14, padding:"12px 16px", borderRadius:14, background: d.on ? "rgba(251,191,36,0.12)" : "rgba(255,255,255,0.6)", border:`1.5px solid ${d.on ? "#fde68a" : "#f1f5f9"}` }}>
       <div style={{ width:36, height:36, borderRadius:"50%", background: d.on ? "#fef3c7" : "#f1f5f9", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -1742,6 +1762,13 @@ function DeviceRow({ d, busy, onToggle }) {
         </div>
       </div>
       <Toggle on={d.on} onToggle={onToggle} disabled={busy || d.unreachable}/>
+    </div>
+  );
+  if (d.brightness == null) return row;
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+      {row}
+      <BrightnessSlider d={d} onSet={onBrightness}/>
     </div>
   );
 }
@@ -1764,6 +1791,13 @@ function LightsTab() {
     setBusy(b => ({ ...b, [d.alias]: true }));
     await fetch(`${API}/lights/${encodeURIComponent(d.alias)}/${d.on ? "off" : "on"}`, { method:"POST" });
     setBusy(b => ({ ...b, [d.alias]: false }));
+    setTimeout(load, 800);
+  };
+
+  const setBrightness = async (d, pct) => {
+    setDevices(ds => ds.map(x => x.alias === d.alias ? { ...x, on: true, brightness: pct } : x));
+    await fetch(`${API}/lights/${encodeURIComponent(d.alias)}/brightness`, {
+      method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ brightness: pct }) });
     setTimeout(load, 800);
   };
 
@@ -1803,7 +1837,7 @@ function LightsTab() {
             </div>
             <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
               {grpDevs.map(d => (
-                <DeviceRow key={d.alias} d={d} busy={busy[d.alias]} onToggle={() => toggle(d)}/>
+                <DeviceRow key={d.alias} d={d} busy={busy[d.alias]} onToggle={() => toggle(d)} onBrightness={pct => setBrightness(d, pct)}/>
               ))}
             </div>
           </div>
@@ -1812,7 +1846,7 @@ function LightsTab() {
       {!loading && devices.length === 0 && (
         <div style={{ ...CARD, padding:"30px 24px", textAlign:"center", color:"#94a3b8", fontSize:13, lineHeight:1.8 }}>
           No devices connected.<br/>
-          Add device IPs to <code>.env</code> on the Pi (e.g. <code>KASA_IP_FLOWER=192.168.1.x</code>),<br/>
+          Add device IPs to <code>.env</code> on the Pi (e.g. <code>KASA_IP_LAMP=192.168.1.x</code>),<br/>
           then restart the server.
         </div>
       )}

@@ -125,8 +125,6 @@ const KASA_EMAIL    = process.env.KASA_EMAIL;
 const KASA_PASSWORD = process.env.KASA_PASSWORD;
 
 // Static device list — configure in .env:
-//   KASA_IP_FLOWER=192.168.1.x   KASA_LABEL_FLOWER=Flower Lamp
-//   KASA_IP_GLOBE=192.168.1.x    KASA_LABEL_GLOBE=Globe Lamp
 //   KASA_IP_LAMP=192.168.1.x     KASA_LABEL_LAMP=Long Lamp
 //   KASA_IP_BEDROOM_1=...        KASA_LABEL_BEDROOM_1=Bedside Lamp
 //   KASA_IP_BEDROOM_2=...        KASA_LABEL_BEDROOM_2=Closet Light
@@ -134,8 +132,6 @@ const KASA_PASSWORD = process.env.KASA_PASSWORD;
 //   KASA_IP_KITCHEN_2=...        KASA_LABEL_KITCHEN_2=Island Light
 const TAPO_DEVICES = [
   // Living Room
-  { alias: 'Smart Plug Flower',    group: 'living_room', host: process.env.KASA_IP_FLOWER     || '',              label: process.env.KASA_LABEL_FLOWER     || 'Flower Lamp'    },
-  { alias: 'Smart Plug Globe',     group: 'living_room', host: process.env.KASA_IP_GLOBE      || '',              label: process.env.KASA_LABEL_GLOBE      || 'Globe Lamp'     },
   { alias: 'Smart Plug Long Lamp', group: 'living_room', host: process.env.KASA_IP_LAMP       || '',              label: process.env.KASA_LABEL_LAMP       || 'Long Lamp'      },
   { alias: 'Christmas Tree',       group: 'christmas_tree', host: process.env.KASA_IP_XMAS_TREE  || '',              label: process.env.KASA_LABEL_XMAS_TREE  || 'Christmas Tree' },
   // Bedroom
@@ -249,6 +245,19 @@ async function refreshTapoDevices() {
 initTapo();
 setInterval(refreshTapoDevices, 30000);
 
+// AiDot bulbs (Globe Lamp, Flower Lamp; they replaced two Tapo plugs). They join
+// tapoCache so the room buttons, scenes and Lights tab treat them like the plugs.
+// The AiDot app names them "Globe Light" etc.; the dashboard says "Lamp" like the others.
+const aidot = require('./aidot');
+aidot.onDevices(list => {
+  for (const b of list) {
+    const label = b.name.replace(/\s+light$/i, ' Lamp');
+    tapoCache[label] = { ...tapoCache[label], alias: label, label, group: 'living_room', host: b.ip || '',
+      device: aidot.deviceFor(b.id), on: b.on, unreachable: !b.online, bulb: true };
+  }
+});
+aidot.start();
+
 // ── Christmas tree night schedule ─────────────────────────────────────────────
 // Off at TREE_OFF_TIME; back on at TREE_ON_TIME only if the schedule turned it off.
 // State is persisted so a restart overnight still restores the tree in the morning.
@@ -308,7 +317,7 @@ app.get('/api/lights', async (req, res) => {
       on:          d.on,
       unreachable: d.unreachable || false,
       host:        d.host,
-      brightness:  null,  // EP25 is a plug, no brightness
+      brightness:  d.bulb ? d.device.brightness() : null,  // plugs have no brightness
       power_mw:    null,
     }));
     res.json(devices);
@@ -345,8 +354,13 @@ app.post('/api/lights/:alias/off', async (req, res) => {
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 app.post('/api/lights/:alias/brightness', async (req, res) => {
-  // EP25 is a plain plug — brightness not supported
-  res.json({ ok: true, note: 'EP25 does not support brightness' });
+  const d = tapoCache[req.params.alias];
+  if (!d) return res.status(404).json({ error: 'Device not found' });
+  if (!d.bulb) return res.status(400).json({ error: 'This light is a plug and has no brightness' });
+  const pct = Math.round(Number(req.body?.brightness));
+  if (!(pct >= 1 && pct <= 100)) return res.status(400).json({ error: 'brightness must be 1-100' });
+  try { await d.device.setBrightness(pct); d.on = true; res.json({ ok: true, brightness: pct }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
 });
 const LIGHT_SCENES = { bright:{on:true}, relax:{on:true}, night:{on:true}, away:{on:false} };
 app.post('/api/lights/scene', async (req, res) => {
@@ -388,6 +402,7 @@ app.get('/api/lights/debug', (req, res) => {
     devices: Object.values(tapoCache).map(d => ({ alias: d.alias, host: d.host, on: d.on, connected: !!d.device, unreachable: d.unreachable })),
     log:     tapoLog.slice(-30),
     credentials_set: !!(KASA_EMAIL && KASA_PASSWORD),
+    aidot: aidot.debug(),
   });
 });
 
