@@ -1,6 +1,7 @@
 // AiDot bulbs (Globe, Flower): runs aidotBridge.py with the venv Python and keeps
 // each bulb's state. The bridge holds the LAN connections; see that file for details.
 // Needs AIDOT_EMAIL / AIDOT_PASSWORD in server/.env and `pip install python-aidot` in ~/home-hub/venv.
+// Optional: TAPO_HUB_IP + TAPO_BULB_BUTTONS (comma-separated Tapo button names) so those buttons drive the bulbs.
 
 const { spawn } = require('child_process');
 const path = require('path');

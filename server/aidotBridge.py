@@ -12,6 +12,9 @@ Talks JSON lines:
           {"t": "ack", "req", "ok", "error"}
           {"t": "log", "msg"}
 
+It also watches the Tapo buttons named in TAPO_BULB_BUTTONS (see
+watch_tapo_buttons) so pressing or turning them drives the bulbs.
+
 If the cloud login fails, it falls back to the keys cached in aidot_cache.json
 (gitignored, chmod 600) so the bulbs still work when AiDot's servers are down.
 """
@@ -21,6 +24,7 @@ import json
 import logging
 import os
 import sys
+import time
 
 import aiohttp
 from aidot.client import AidotClient
@@ -99,6 +103,70 @@ async def get_devices(client, env):
         return cache['devices']
 
 
+async def watch_tapo_buttons(env, clients, make_reporter):
+    """Let Tapo S200 buttons on the H100 hub also drive the bulbs.
+
+    .env: TAPO_HUB_IP=192.168.1.x  TAPO_BULB_BUTTONS=Living room,Living Area
+    The hub keeps a log of presses per button; poll it and act on new entries.
+    A press toggles both bulbs (any on -> all off, else all on); turning the
+    dial changes their brightness. The button's own Tapo app actions still run.
+    """
+    hub_ip = env.get('TAPO_HUB_IP')
+    names = {n.strip().lower() for n in env.get('TAPO_BULB_BUTTONS', '').split(',') if n.strip()}
+    if not hub_ip or not names or not env.get('KASA_EMAIL'):
+        return
+    from tapo import ApiClient
+
+    async def act(event, params):
+        bulbs = [dc for dc in clients.values() if dc.connect_and_login]
+        if not bulbs:
+            return
+        if event in ('singleClick', 'doubleClick'):
+            on = not any(dc.status.on for dc in bulbs)
+            for dc in bulbs:
+                await dc.send_dev_attr({CONF_ON_OFF: 1 if on else 0})
+                dc.status.on = on
+                make_reporter(dc.device_id)(dc.status)
+        elif event == 'rotation':
+            deg = int((params or {}).get('rotate_deg', 0))
+            for dc in bulbs:
+                if not dc.status.on and deg < 0:
+                    continue  # turning down an off bulb shouldn't switch it on
+                cur = round(dc.status.dimming * 100 / 255) if dc.status.on else 0
+                pct = max(1, min(100, cur + deg // 3))  # 60 degrees = 20%
+                await dc.send_dev_attr({CONF_DIMMING: pct})
+                dc.status.on, dc.status.dimming = True, int(pct * 255 / 100)
+                make_reporter(dc.device_id)(dc.status)
+
+    buttons, last_id, hub = [], {}, None
+    while True:
+        try:
+            if hub is None:
+                hub = await ApiClient(env['KASA_EMAIL'], env.get('KASA_PASSWORD', '')).h100(hub_ip)
+                buttons = []
+                for k in await hub.get_child_device_list():
+                    if getattr(k, 'nickname', '').strip().lower() in names:
+                        b = await hub.s200(device_id=k.device_id)
+                        newest = (await b.get_trigger_logs(1, 0)).to_dict().get('logs') or [{}]
+                        last_id[k.device_id] = newest[0].get('id', 0)
+                        buttons.append((k.nickname, k.device_id, b))
+                log(f'watching Tapo buttons: {", ".join(n for n, _, _ in buttons) or "none found"}')
+            for name, dev_id, b in buttons:
+                logs = (await b.get_trigger_logs(5, 0)).to_dict().get('logs') or []
+                fresh = sorted((e for e in logs if e.get('id', 0) > last_id[dev_id]), key=lambda e: e['id'])
+                for e in fresh:
+                    last_id[dev_id] = e['id']
+                    if abs(time.time() - e.get('timestamp', 0)) > 30:
+                        continue  # stale entry (e.g. after an outage); don't replay it
+                    log(f'{name}: {e.get("event")} {e.get("params") or ""}'.strip())
+                    await act(e.get('event'), e.get('params'))
+            await asyncio.sleep(0.7)
+        except Exception as e:  # noqa: BLE001 - hub hiccup or expired session: reconnect
+            log(f'Tapo button watch error: {e}; retrying in 30s')
+            hub = None
+            await asyncio.sleep(30)
+
+
 async def main():
     env = read_env(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '.env'))
     async with aiohttp.ClientSession() as session:
@@ -151,6 +219,7 @@ async def main():
                 emit({'t': 'ack', 'req': req, 'ok': False, 'error': str(e) or type(e).__name__})
 
         asyncio.create_task(watchdog())
+        asyncio.create_task(watch_tapo_buttons(env, clients, make_reporter))
         loop = asyncio.get_running_loop()
         while True:
             line = await loop.run_in_executor(None, sys.stdin.readline)
